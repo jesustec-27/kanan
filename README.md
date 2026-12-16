@@ -70,11 +70,19 @@ así que corre el sandbox antes que `npm run dev`.
 Amplify Gen 2 (Auth, Data, Storage, Functions) · React + Vite + TypeScript ·
 Textract · Bedrock · MapLibre con Amazon Location Service · SES · `us-east-1`.
 
-## Límites conocidos
+## Límites conocidos y siguientes pasos
 
-- La ubicación en el mapa es **aproximada**: los avisos no traen coordenadas, se usa el
-  centro de la localidad (catálogo de INEGI).
-- La extracción es automática y puede equivocarse; por eso cada ficha liga al PDF oficial.
+- La extracción es automática y puede equivocarse; por eso cada ficha liga al PDF
+  oficial y a su página.
+- La fecha límite solo salta sábados y domingos. **Falta el calendario de días
+  inhábiles oficiales** de la SDS, que puede recorrerla uno o dos días.
+- **Los PDFs no se guardan en S3.** Textract los procesa en memoria y la liga al
+  documento original del Diario Oficial es pública y permanente. Si el Estado
+  empieza a borrar ediciones, habría que archivarlas en Amplify Storage.
+- La alerta por WhatsApp depende de la aprobación de Meta. El botón "Compartir por
+  WhatsApp" (`wa.me`) funciona sin trámite y no tiene costo.
+- Fuente secundaria pendiente: la Gaceta Ecológica de Semarnat, para proyectos
+  federales.
 - Kanan solo publica lo que ya es público en el Diario Oficial del Estado.
 
 ## Licencia
