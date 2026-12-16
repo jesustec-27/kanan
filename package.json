@@ -18,6 +18,7 @@
     "@aws-sdk/client-textract": "^3.1191.0",
     "aws-amplify": "^6.22.3",
     "pdf-lib": "^1.17.1",
+    "proj4": "^2.23.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "unpdf": "^3.1.0"
@@ -25,7 +26,9 @@
   "devDependencies": {
     "@aws-amplify/backend": "^1.25.1",
     "@aws-amplify/backend-cli": "^1.10.1",
+    "@types/aws-lambda": "^8.10.165",
     "@types/node": "^26.6.12",
+    "@types/proj4": "^2.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

@@ -1,0 +1,104 @@
+import type { EventBridgeHandler } from 'aws-lambda';
+import { Amplify } from 'aws-amplify';
+import { generateClient } from 'aws-amplify/data';
+import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
+import { env } from '$amplify/env/ingesta-diaria';
+import type { Schema } from '../../data/resource';
+import { avisosDelDia } from '../../shared/diario-oficial';
+
+const { resourceConfig, libraryOptions } =
+  await getAmplifyDataClientConfig(env);
+Amplify.configure(resourceConfig, libraryOptions);
+const client = generateClient<Schema>();
+
+/** Hoy en Mérida (UTC-6 todo el año). */
+function hoyEnMerida() {
+  const ahora = new Date();
+  return new Date(ahora.getTime() - 6 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * Se puede invocar a mano con `{"fecha":"2026-06-01"}` para recargar un día:
+ * como el aviso se identifica por su expediente, volver a correrlo actualiza
+ * en vez de duplicar.
+ */
+export const handler: EventBridgeHandler<
+  'Scheduled Event',
+  { fecha?: string },
+  void
+> = async (evento) => {
+  const fecha = evento.detail?.fecha ?? hoyEnMerida();
+  console.log(`Ingesta del ${fecha}`);
+
+  const avisos = await avisosDelDia(fecha, (mensaje) => console.log(mensaje));
+  if (!avisos.length) {
+    console.log(`Ingesta del ${fecha}: sin avisos de consulta pública`);
+    return;
+  }
+
+  let guardados = 0;
+  for (const aviso of avisos) {
+    // Sin expediente no hay identificador: se descarta y se registra para
+    // revisarlo a mano, en vez de inventar uno.
+    if (!aviso.expediente || !aviso.municipio) {
+      console.error(
+        `Aviso incompleto en ${aviso.pdfUrl} página ${aviso.pagina}: ` +
+          `expediente=${aviso.expediente} municipio=${aviso.municipio}`,
+      );
+      continue;
+    }
+
+    const registro = {
+      expediente: aviso.expediente,
+      tipoProyecto: aviso.tipoProyecto ?? null,
+      nombreProyecto: aviso.nombreProyecto ?? null,
+      descripcion: aviso.descripcion ?? null,
+      promovente: aviso.promovente ?? null,
+      municipio: aviso.municipio,
+      localidad: aviso.localidad ?? null,
+      tablajes: aviso.tablajes ?? null,
+      superficieM2: aviso.superficieM2 ?? null,
+      // a.json() es AWSJSON en AppSync: viaja serializado, no como arreglo.
+      coordenadasUtm: aviso.coordenadasUtm?.length
+        ? JSON.stringify(aviso.coordenadasUtm)
+        : null,
+      lat: aviso.lat,
+      lng: aviso.lng,
+      fechaPublicacion: aviso.fechaPublicacion,
+      fechaLimite: aviso.fechaLimite,
+      diasPlazo: aviso.diasPlazo ?? null,
+      pdfUrl: aviso.pdfUrl,
+      pagina: aviso.pagina,
+      textoOriginal: aviso.textoOriginal,
+      estado: 'pendiente_revision' as const,
+      confianza: aviso.confianza as 'alta' | 'media' | 'baja',
+    };
+
+    // Primero intenta actualizar: si el expediente ya existe, es el mismo aviso.
+    const existente = await client.models.Aviso.get({
+      expediente: aviso.expediente,
+    });
+    const { errors } = existente.data
+      ? await client.models.Aviso.update(registro)
+      : await client.models.Aviso.create(registro);
+
+    if (errors?.length) {
+      console.error(
+        `No se pudo guardar ${aviso.expediente}:`,
+        JSON.stringify(errors),
+      );
+      continue;
+    }
+    guardados++;
+    console.log(
+      `Guardado ${aviso.expediente} · ${aviso.municipio} · ${aviso.tipoProyecto} · ` +
+        `vence ${aviso.fechaLimite}`,
+    );
+  }
+
+  console.log(
+    `Ingesta del ${fecha}: ${guardados} de ${avisos.length} aviso(s) guardado(s)`,
+  );
+};

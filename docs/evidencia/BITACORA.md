@@ -37,3 +37,12 @@ el modo `identityPool` por omisión y la advertencia de que el acceso de invitad
 viene encendido de fábrica. Desplegado con `npx ampx sandbox --once` tras el
 bootstrap de CDK, y verificado con `scripts/prueba-datos/prueba-permisos.ts`:
 3 de 3 reglas se comportan como se esperaba contra el backend real.
+
+**2026-12-16 (función diaria).** `ingesta-diaria`: función programada que lee el
+Diario Oficial y guarda los avisos en Amplify Data. Sí se usó el skill
+`aws-amplify`: de ahí salieron la forma de `defineFunction` (el `runtime` va como
+número, el horario como cron en la misma propiedad), el patrón de
+`getAmplifyDataClientConfig` para escribir desde el Lambda, y la pista de que el
+permiso de datos va con `allow.resource()`. Verificado de punta a punta: 11
+avisos de 7 ediciones de 2026 guardados, con coordenadas correctas, y cuatro
+recargas sin duplicados.

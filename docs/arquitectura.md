@@ -99,3 +99,49 @@ del OCR. Lo que hay que respetar al escribir la función diaria:
 
 El script `scripts/prueba-datos/prueba-aviso.ts` quedó como prueba de regresión
 de los 11 avisos: correrlo después de cada cambio al prompt.
+
+## Las coordenadas y el OCR (2026-12-16)
+
+Los avisos traen la tabla de vértices del polígono en UTM zona 16N, pero el OCR
+los estropea de cuatro maneras, las cuatro vistas en avisos reales de 2026:
+
+| Falla | Ejemplo | Cómo se arregla |
+| --- | --- | --- |
+| Un dígito de más | `2205434` por `225434` | Se usa la mediana, no el promedio: un vértice malo movía el punto 70 km |
+| La coma de miles se vuelve punto | `221.99318` por `221,993.18` | Se corrige la escala por potencias de diez |
+| El punto decimal desaparece | `23885268` por `238852.68` | Igual, por escala |
+| Columnas invertidas | la coordenada norte en X | Se detecta porque las franjas este y norte no se traslapan |
+
+El orden en que se prueban las lecturas importa: un mismo par admite a veces dos
+lecturas válidas, y la equivocada deja el punto 56 km al norte. Primero se agota
+el orden normal de las columnas con el ajuste de escala más pequeño, y solo
+después se considera que vienen invertidas.
+
+Si no queda ningún vértice utilizable, el aviso se guarda **sin** latitud ni
+longitud y con `confianza: baja`, para revisarlo a mano. Nunca se inventa un
+punto. Los vértices crudos se guardan tal como los leyó el OCR, en
+`coordenadasUtm`, para poder verificar contra el PDF.
+
+`scripts/prueba-datos/prueba-coordenadas.ts` comprueba los ocho casos.
+
+## La función diaria
+
+`amplify/functions/ingesta-diaria` corre con `cron(0 13 * * ? *)` en UTC, que son
+las 7:00 de Mérida (Yucatán no cambia de horario). Usa el mismo módulo que la
+prueba de regresión, `amplify/shared/diario-oficial.ts`: una sola implementación
+del prompt y de la limpieza, para que lo que se prueba sea lo que corre.
+
+- Se puede invocar a mano con `{"detail":{"fecha":"2026-06-01"}}` para recargar
+  un día. Como el aviso se identifica por su expediente, repetir actualiza en vez
+  de duplicar.
+- El permiso para escribir viene de `allow.resource(ingestaDiaria)` **a nivel de
+  esquema**. A nivel de modelo no inyecta las variables del cliente de datos y el
+  despliegue falla con `AMPLIFY_DATA_DEFAULT_NAME is missing`.
+- Textract y Bedrock no son recursos de Amplify: su permiso se agrega a mano en
+  `backend.ts`, acotado a `textract:DetectDocumentText` y a `bedrock:InvokeModel`
+  sobre el modelo que se usa.
+- El campo `a.json()` es `AWSJSON` en AppSync: viaja serializado con
+  `JSON.stringify`, no como arreglo, o la mutación falla con
+  `Variable 'coordenadasUtm' has an invalid value`.
+- Cada corrida: 11 s, 199 MB de memoria, 2 a 5 páginas de Textract y una llamada
+  a Bedrock. El horario vive en EventBridge Scheduler, no en EventBridge Rules.

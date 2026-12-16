@@ -1,4 +1,5 @@
 import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
+import { ingestaDiaria } from '../functions/ingesta-diaria/resource';
 
 /**
  * Esquema de Kanan.
@@ -11,62 +12,66 @@ import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
  * Los campos salen de lo que la prueba de datos encontró de verdad en 11 avisos
  * de 2026 (ver docs/arquitectura.md), no del borrador inicial.
  */
-const schema = a.schema({
-  Aviso: a
-    .model({
-      // El expediente identifica el aviso: así, volver a correr la ingesta del
-      // día actualiza el aviso en vez de duplicarlo.
-      expediente: a.string().required(),
+const schema = a
+  .schema({
+    Aviso: a
+      .model({
+        // El expediente identifica el aviso: así, volver a correr la ingesta del
+        // día actualiza el aviso en vez de duplicarlo.
+        expediente: a.string().required(),
 
-      tipoProyecto: a.string(),
-      nombreProyecto: a.string(),
-      descripcion: a.string(),
-      promovente: a.string(),
+        tipoProyecto: a.string(),
+        nombreProyecto: a.string(),
+        descripcion: a.string(),
+        promovente: a.string(),
 
-      municipio: a.string().required(),
-      localidad: a.string(),
-      tablajes: a.string().array(),
-      superficieM2: a.float(),
+        municipio: a.string().required(),
+        localidad: a.string(),
+        tablajes: a.string().array(),
+        superficieM2: a.float(),
 
-      // Vértices del polígono tal como vienen en el aviso: [{ x, y }] en UTM
-      // zona 16N. `lat`/`lng` es el centro, ya convertido, para el mapa.
-      coordenadasUtm: a.json(),
-      lat: a.float(),
-      lng: a.float(),
+        // Vértices del polígono tal como vienen en el aviso: [{ x, y }] en UTM
+        // zona 16N. `lat`/`lng` es el centro, ya convertido, para el mapa.
+        coordenadasUtm: a.json(),
+        lat: a.float(),
+        lng: a.float(),
 
-      fechaPublicacion: a.date().required(),
-      fechaLimite: a.date().required(),
-      diasPlazo: a.integer(),
+        fechaPublicacion: a.date().required(),
+        fechaLimite: a.date().required(),
+        diasPlazo: a.integer(),
 
-      // Siempre, para que cada ficha pueda ligar al documento original.
-      pdfUrl: a.url().required(),
-      pagina: a.integer().required(),
-      textoOriginal: a.string(),
+        // Siempre, para que cada ficha pueda ligar al documento original.
+        pdfUrl: a.url().required(),
+        pagina: a.integer().required(),
+        textoOriginal: a.string(),
 
-      // ponytail: `estado` filtra consultas, no permisos. Las reglas de Amplify
-      // son por modelo, así que quien use el API puede leer también los avisos
-      // en revisión. No es un hueco: todo lo que guardamos ya es público en el
-      // Diario Oficial. Si algún día se guarda algo que no deba verse antes de
-      // revisarlo, va en otro modelo con su propia regla.
-      estado: a.enum(['pendiente_revision', 'publicado']),
-      confianza: a.enum(['alta', 'media', 'baja']),
-    })
-    .identifier(['expediente'])
-    .authorization((allow) => [
-      allow.guest().to(['read']),
-      allow.group('admin'),
-    ]),
+        // ponytail: `estado` filtra consultas, no permisos. Las reglas de Amplify
+        // son por modelo, así que quien use el API puede leer también los avisos
+        // en revisión. No es un hueco: todo lo que guardamos ya es público en el
+        // Diario Oficial. Si algún día se guarda algo que no deba verse antes de
+        // revisarlo, va en otro modelo con su propia regla.
+        estado: a.enum(['pendiente_revision', 'publicado']),
+        confianza: a.enum(['alta', 'media', 'baja']),
+      })
+      .identifier(['expediente'])
+      .authorization((allow) => [
+        allow.guest().to(['read']),
+        allow.group('admin'),
+      ]),
 
-  Suscripcion: a
-    .model({
-      municipios: a.string().array().required(),
-      canal: a.enum(['correo', 'whatsapp']),
-      correo: a.email(),
-      telefono: a.phone(),
-      activa: a.boolean().default(true),
-    })
-    .authorization((allow) => [allow.owner()]),
-});
+    Suscripcion: a
+      .model({
+        municipios: a.string().array().required(),
+        canal: a.enum(['correo', 'whatsapp']),
+        correo: a.email(),
+        telefono: a.phone(),
+        activa: a.boolean().default(true),
+      })
+      .authorization((allow) => [allow.owner()]),
+  })
+  // La función diaria escribe por el API de datos. A nivel de esquema, que es
+  // lo que inyecta las variables del cliente en el Lambda.
+  .authorization((allow) => [allow.resource(ingestaDiaria)]);
 
 export type Schema = ClientSchema<typeof schema>;
 
