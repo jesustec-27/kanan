@@ -89,23 +89,25 @@ Meta: saber si la idea es viable antes de invertir tres semanas.
 - [x] Instalar Node 20+, Git, AWS CLI 2.35 o más reciente y el asistente de código. **Hecho:** AWS CLI 2.44.1 por Homebrew, Claude Code como asistente.
 - [x] Correr `aws configure agent-toolkit`, instalar `aws-amplify` y guardar la captura de prueba. **Hecho:** `aws agent-toolkit add-skill --skill-name aws-amplify --agent claude-code` (v3); salida guardada en `docs/evidencia/`.
 - [x] Activar en Bedrock el acceso a un modelo (por ejemplo, Claude Haiku o Amazon Nova) en us-east-1. **Hecho:** no hubo que solicitar acceso, en esta cuenta los modelos serverless ya venían habilitados. Verificados con una llamada real: `amazon.nova-micro-v1:0`, `amazon.nova-lite-v1:0` y `us.anthropic.claude-haiku-4-5-20251001-v1:0` (este último solo existe como inference profile, de ahí el prefijo `us.`).
-- [ ] Descargar 8–10 ediciones del Diario Oficial con avisos de la SDS (lista en la sección de pendientes). **Van 2 de 9:** 1 jun y 19 ago. El script las baja solas con `npx tsx scripts/prueba-datos/prueba-aviso.ts AAAA-MM-DD`.
+- [x] Descargar 8–10 ediciones del Diario Oficial con avisos de la SDS (lista en la sección de pendientes). **Hecho: 9 ediciones**, 7 de ellas con avisos de la SDS. El script las baja solas: `npx tsx scripts/prueba-datos/prueba-aviso.ts`.
 - [x] Prueba manual: pasar 3 páginas por Textract en la consola y pegar el texto en Bedrock con un prompt de extracción. **Hecho, pero automatizado:** 4 páginas por Textract desde el script, no a mano en la consola.
 - [x] Decisión: si 3 de 3 avisos salen con municipio, expediente y fecha correctos, se sigue. Si no, ver plan B. **Se sigue:** 2 de 2 avisos correctos (municipio, expediente y fechas). Falta ampliar a las otras 7 ediciones.
 - [x] Crear el repo en GitHub y el proyecto Amplify Gen 2 (React + Vite) con el asistente; primer despliegue a la URL pública. **Hecho:** <https://github.com/jesustec-27/kanan> y <https://main.d1u13qwtnbl9gt.amplifyapp.com>.
-- [ ] Empezar el trámite de WhatsApp Business en Meta (tarda días).
+- [ ] Empezar el trámite de WhatsApp Business en Meta (tarda días). **Único pendiente de la semana 0.** Se hace desde la consola de AWS: End User Messaging → Social messaging → Add WhatsApp business account.
 
 ### Semana 1 · 21–27 dic · Ingesta automática
 
 Meta: que cada mañana los avisos nuevos lleguen solos a la base de datos. Cuenta con 24–25 dic perdidos por Navidad.
 
-- [ ] Modelo de datos en Amplify Data: `Aviso` (tipo, municipio, localidad, expediente, empresa, fecha de publicación, fecha límite, página del PDF, resumen, estado) y `Suscripcion` (usuario, municipios, canal).
-- [ ] Función programada diaria (Amplify Function con horario, 7:00 en Mérida) que descarga las ediciones del día a S3.
-- [ ] Detectar en el índice la línea "SE OTORGA PLAZO PARA CONSULTA PÚBLICA" y su número de página.
-- [ ] Textract sobre esa página, y Bedrock para devolver JSON con los campos del modelo.
-- [ ] Calcular la fecha límite contando cinco días hábiles (sin fines de semana ni días inhábiles oficiales).
-- [ ] Cargar a mano los avisos de 2026 ya conocidos para tener datos de demo.
-- [ ] Guardar siempre la liga al PDF original y la página, para verificar.
+**Hecha el 16 de diciembre, cinco días antes de lo planeado.** Falta solo el calendario de días inhábiles oficiales.
+
+- [x] Modelo de datos en Amplify Data: `Aviso` y `Suscripcion`. **Cambios frente a este borrador:** se quitó `resumen` (`descripcion` ya lo cubre) y se agregaron `coordenadasUtm`, `lat`, `lng`, `tablajes`, `superficieM2` y `confianza`, porque la prueba de datos demostró que los avisos sí traen esa información. El `Aviso` se identifica por su expediente, así que recargar un día actualiza en vez de duplicar.
+- [x] Función programada diaria (Amplify Function con horario, 7:00 en Mérida). **Sin S3:** Textract acepta el PDF en bytes y el documento original ya es público y permanente en el sitio del Estado, así que guardarlo otra vez sería una copia de algo ya publicado (ver `docs/arquitectura.md`).
+- [x] Detectar en el índice la línea "SE OTORGA PLAZO PARA CONSULTA PÚBLICA" y su número de página. **Ojo:** también viene en plural, "SE OTORGAN PLAZOS PARA CONSULTAS PÚBLICAS", cuando la edición trae varios avisos; buscar solo el singular perdía 4 de 7 ediciones, y en silencio.
+- [x] Textract sobre esa página, y Bedrock para devolver JSON con los campos del modelo. El aviso ocupa dos páginas, no una: el expediente está en la segunda.
+- [ ] Calcular la fecha límite contando cinco días hábiles (sin fines de semana ni días inhábiles oficiales). **A medias:** ya salta sábados y domingos, pero **faltan los días inhábiles oficiales de la SDS**, que pueden recorrer la fecha uno o dos días. Es justo lo que la app promete, así que no puede quedarse así. Marcado en el código con un comentario `ponytail:`.
+- [x] Cargar los avisos de 2026 ya conocidos para tener datos de demo. **No hizo falta a mano:** se invocó la misma función diaria con cada fecha. Hay 11 avisos en la base, de 7 ediciones.
+- [x] Guardar siempre la liga al PDF original y la página, para verificar. También se guarda el texto completo del OCR en `textoOriginal`.
 
 ### Semana 2 · 28 dic – 3 ene · Mapa y fichas
 
@@ -148,24 +150,24 @@ Ninguna IA puede crear tus cuentas, aceptar términos ni hablar con los usuarios
 
 **Cuentas y trámites**
 
-- [ ] Confirmar la elegibilidad de México en la pestaña Rules.
-- [ ] Cuenta de AWS con tarjeta; activar MFA en el usuario raíz y trabajar con un usuario de IAM Identity Center.
-- [ ] Alerta de presupuesto de 10 USD. Bedrock y Textract no son gratis, aunque a esta escala cuestan centavos.
-- [ ] Perfil en builder.aws.com con la etiqueta del concurso.
+- [x] Confirmar la elegibilidad de México en la pestaña Rules.
+- [x] Cuenta de AWS con tarjeta; MFA en el usuario raíz y trabajo con un usuario de IAM Identity Center (`jesus`, rol `Admin`, sesión de 12 horas; se renueva con `aws sso login`).
+- [x] Alerta de presupuesto de 10 USD. Bedrock y Textract no son gratis, aunque a esta escala cuestan centavos.
+- [x] Perfil en builder.aws.com con la etiqueta del concurso.
 - [ ] Cuenta de Meta Business y número para WhatsApp Business (opcional, pero empiézalo ya).
 - [ ] En Amazon SES: verificar el correo remitente y pedir salir del modo sandbox. Mientras esté en sandbox, solo envía a direcciones verificadas.
 
 **Instalación**
 
-- [ ] Node 20+, Git, AWS CLI 2.35+ y el asistente elegido (Kiro o Claude Code).
-- [ ] `aws configure agent-toolkit` y luego `aws agent-toolkit add-skill --skill-name aws-amplify`.
-- [ ] Captura de `aws agent-toolkit list-installed-skills` como prueba.
+- [x] Node 20+, Git, AWS CLI 2.35+ y el asistente elegido. **Hecho:** Node 24.14, Git 2.51, AWS CLI 2.44.1, Claude Code.
+- [x] Skill instalado con `aws agent-toolkit add-skill --skill-name aws-amplify --agent claude-code` (v3). No hizo falta `aws configure agent-toolkit`.
+- [x] Salida de `aws agent-toolkit list-installed-skills` guardada en `docs/evidencia/02-herramientas-y-skills.txt`, con la bitácora de cada sesión en `docs/evidencia/BITACORA.md`.
 
 **Datos de prueba**
 
 Estas fechas de 2026 tuvieron avisos de consulta de la SDS. El archivo sigue el patrón `yucatan.gob.mx/docs/diario_oficial/diarios/2026/2026-MM-DD_N.pdf`, donde `N` es el número de edición del día (prueba 1, 2, 3…):
 
-- [ ] 9 ene, 19 ene, 17 abr, 1 jun (confirmada, página 6), 9 jun, 3 jul, 19 ago (confirmada, página 6), 28 ago, 2 dic.
+- [x] 9 ene, 19 ene, 17 abr, 1 jun, 9 jun, 3 jul, 19 ago, 28 ago, 2 dic. **Las 9 revisadas.** Siete traen avisos (11 en total); el 3 de julio y el 2 de diciembre no tienen a la SDS en el sumario de ninguna de sus ediciones.
 
 **Personas**
 
