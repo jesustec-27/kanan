@@ -54,6 +54,13 @@ Cada mañana (7:00 en Mérida = 13:00 UTC), automático:
   por defecto, pero su backend es Postgres administrado y no corresponde a este diseño.
 - **La ubicación es aproximada.** Los avisos no traen coordenadas: se usa el centro de
   la localidad según el catálogo de INEGI. Cada ficha lo dice y liga al PDF original.
+- **Modelos de Bedrock disponibles en la cuenta** (`us-east-1`, verificado el
+  2026-12-16): `amazon.nova-micro-v1:0` y `amazon.nova-lite-v1:0` son on-demand;
+  Claude Haiku 4.5 solo existe como *inference profile*, así que su id lleva
+  prefijo: `us.anthropic.claude-haiku-4-5-20251001-v1:0`. No hay que solicitar
+  acceso: en esta cuenta los modelos serverless ya vienen habilitados. Se
+  empieza con Nova Micro (el más barato) y se compara con Haiku sobre el texto
+  real de un aviso.
 - **Nada se publica sin respaldo.** Cada aviso guarda `pdfUrl`, `pagina` y
   `textoOriginal`; la interfaz siempre muestra "Información extraída automáticamente;
   verifica en el documento oficial".
