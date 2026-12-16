@@ -1,0 +1,8 @@
+{
+    "nombre": "kanan",
+    "appId": "d1u13qwtnbl9gt",
+    "repo": "https://github.com/jesustec-27/kanan",
+    "rol": "arn:aws:iam::722758256654:role/AmplifyBackendRole-d1u13qwtnbl9gt",
+    "dominio": "d1u13qwtnbl9gt.amplifyapp.com",
+    "plataforma": "WEB"
+}

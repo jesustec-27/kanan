@@ -7,3 +7,11 @@ Agent Toolkit for AWS. Es la prueba que pide el concurso.
 | --- | --- | --- | --- |
 | 2026-12-16 | Instalar AWS CLI 2.44.1 y el skill `aws-amplify` (v3) en Claude Code | Instalación | `01-add-skill-aws-amplify.txt`, `02-herramientas-y-skills.txt` |
 | 2026-12-16 | Crear el proyecto Amplify Gen 2 con React + Vite + TypeScript, estructura del repo, linter y formateador | Sí: el skill decidió Gen 2 vs Gen 3 y dictó el orden de scaffolding (`npm create vite` → `npm create amplify@latest -y` → `ampx sandbox --once`) y las reglas de `.gitignore` | esta bitácora, `docs/arquitectura.md` |
+| 2026-12-16 | Desplegar la página "próximamente" en Amplify Hosting conectada a `main` | Sí: el skill dictó la secuencia `create-app` → rol de servicio de IAM (con protección de confused deputy) → `create-branch` → `start-job`, y el `baseDirectory: dist` de Vite | `03-amplify-hosting-app.json`, <https://main.d1u13qwtnbl9gt.amplifyapp.com> |
+
+## Notas de las sesiones
+
+**2026-12-16.** El primer build falló: `npm ci` no se sincroniza con
+`package-lock.json` por el árbol de dependencias de dev del CLI de Amplify
+(`Missing @aws-cdk/toolkit-lib@1.19.0 from lock file`), ni regenerando el lock
+desde cero. Se cambió `amplify.yml` a `npm install`. Segundo build: SUCCEED.

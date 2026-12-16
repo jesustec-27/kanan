@@ -14,7 +14,7 @@ Mérida. Casi nadie se entera a tiempo.
 Kanan lee el Diario Oficial cada mañana, extrae los avisos con IA, los pone en un mapa
 con cuenta regresiva y le escribe a quien sigue ese municipio.
 
-🔗 **App en línea:** _pendiente (se publica en Amplify Hosting)_
+🔗 **App en línea:** <https://main.d1u13qwtnbl9gt.amplifyapp.com>
 
 ## Estado
 
