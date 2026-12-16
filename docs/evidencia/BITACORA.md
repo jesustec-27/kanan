@@ -28,3 +28,12 @@ contra el texto del OCR: el renglón del sumario también viene en plural
 cuando el PDF no existe, un mismo día puede tener varias ediciones, y una
 edición puede traer varios avisos. Resultado final: 11 avisos de 7 ediciones,
 11 de 11 con municipio y expediente correctos.
+
+**2026-12-16 (modelo de datos).** Esquema de Amplify Data con los modelos `Aviso`
+y `Suscripcion`, y el grupo `admin` en Auth. Sí se usó el skill `aws-amplify`:
+de ahí salieron las reglas de autorización (`allow.guest().to(['read'])` frente a
+`allow.publicApiKey()`, que caduca y habría tumbado la app a mitad del juicio),
+el modo `identityPool` por omisión y la advertencia de que el acceso de invitado
+viene encendido de fábrica. Desplegado con `npx ampx sandbox --once` tras el
+bootstrap de CDK, y verificado con `scripts/prueba-datos/prueba-permisos.ts`:
+3 de 3 reglas se comportan como se esperaba contra el backend real.

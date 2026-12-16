@@ -1,11 +1,12 @@
 import { defineAuth } from '@aws-amplify/backend';
 
 /**
- * Define and configure your auth resource
- * @see https://docs.amplify.aws/gen2/build-a-backend/auth
+ * Login por correo. El grupo `admin` es el único que puede cambiar el estado de
+ * un aviso (ver la regla `allow.group('admin')` en data/resource.ts).
  */
 export const auth = defineAuth({
   loginWith: {
     email: true,
   },
+  groups: ['admin'],
 });

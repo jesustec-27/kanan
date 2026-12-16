@@ -1,17 +1,71 @@
 import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
 
-/*== STEP 1 ===============================================================
-The section below creates a Todo database table with a "content" field. Try
-adding a new "isDone" field as a boolean. The authorization rule below
-specifies that any unauthenticated user can "create", "read", "update", 
-and "delete" any "Todo" records.
-=========================================================================*/
+/**
+ * Esquema de Kanan.
+ *
+ * Modo de autorización: el camino principal es público y sin sesión (el mapa y
+ * las fichas que cualquiera abre), así que `identityPool` es el modo por
+ * omisión. Las llamadas a `Suscripcion`, que es de su dueño, tienen que pasar
+ * `{ authMode: 'userPool' }`.
+ *
+ * Los campos salen de lo que la prueba de datos encontró de verdad en 11 avisos
+ * de 2026 (ver docs/arquitectura.md), no del borrador inicial.
+ */
 const schema = a.schema({
-  Todo: a
+  Aviso: a
     .model({
-      content: a.string(),
+      // El expediente identifica el aviso: así, volver a correr la ingesta del
+      // día actualiza el aviso en vez de duplicarlo.
+      expediente: a.string().required(),
+
+      tipoProyecto: a.string(),
+      nombreProyecto: a.string(),
+      descripcion: a.string(),
+      promovente: a.string(),
+
+      municipio: a.string().required(),
+      localidad: a.string(),
+      tablajes: a.string().array(),
+      superficieM2: a.float(),
+
+      // Vértices del polígono tal como vienen en el aviso: [{ x, y }] en UTM
+      // zona 16N. `lat`/`lng` es el centro, ya convertido, para el mapa.
+      coordenadasUtm: a.json(),
+      lat: a.float(),
+      lng: a.float(),
+
+      fechaPublicacion: a.date().required(),
+      fechaLimite: a.date().required(),
+      diasPlazo: a.integer(),
+
+      // Siempre, para que cada ficha pueda ligar al documento original.
+      pdfUrl: a.url().required(),
+      pagina: a.integer().required(),
+      textoOriginal: a.string(),
+
+      // ponytail: `estado` filtra consultas, no permisos. Las reglas de Amplify
+      // son por modelo, así que quien use el API puede leer también los avisos
+      // en revisión. No es un hueco: todo lo que guardamos ya es público en el
+      // Diario Oficial. Si algún día se guarda algo que no deba verse antes de
+      // revisarlo, va en otro modelo con su propia regla.
+      estado: a.enum(['pendiente_revision', 'publicado']),
+      confianza: a.enum(['alta', 'media', 'baja']),
     })
-    .authorization((allow) => [allow.guest()]),
+    .identifier(['expediente'])
+    .authorization((allow) => [
+      allow.guest().to(['read']),
+      allow.group('admin'),
+    ]),
+
+  Suscripcion: a
+    .model({
+      municipios: a.string().array().required(),
+      canal: a.enum(['correo', 'whatsapp']),
+      correo: a.email(),
+      telefono: a.phone(),
+      activa: a.boolean().default(true),
+    })
+    .authorization((allow) => [allow.owner()]),
 });
 
 export type Schema = ClientSchema<typeof schema>;
@@ -22,32 +76,3 @@ export const data = defineData({
     defaultAuthorizationMode: 'identityPool',
   },
 });
-
-/*== STEP 2 ===============================================================
-Go to your frontend source code. From your client-side code, generate a
-Data client to make CRUDL requests to your table. (THIS SNIPPET WILL ONLY
-WORK IN THE FRONTEND CODE FILE.)
-
-Using JavaScript or Next.js React Server Components, Middleware, Server 
-Actions or Pages Router? Review how to generate Data clients for those use
-cases: https://docs.amplify.aws/gen2/build-a-backend/data/connect-to-API/
-=========================================================================*/
-
-/*
-"use client"
-import { generateClient } from "aws-amplify/data";
-import type { Schema } from "@/amplify/data/resource";
-
-const client = generateClient<Schema>() // use this Data client for CRUDL requests
-*/
-
-/*== STEP 3 ===============================================================
-Fetch records from the database and use them in your frontend component.
-(THIS SNIPPET WILL ONLY WORK IN THE FRONTEND CODE FILE.)
-=========================================================================*/
-
-/* For example, in a React component, you can use this snippet in your
-  function's RETURN statement */
-// const { data: todos } = await client.models.Todo.list()
-
-// return <ul>{todos.map(todo => <li key={todo.id}>{todo.content}</li>)}</ul>
