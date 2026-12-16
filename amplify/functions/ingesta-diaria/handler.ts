@@ -68,6 +68,7 @@ export const handler: EventBridgeHandler<
       lng: aviso.lng,
       fechaPublicacion: aviso.fechaPublicacion,
       fechaLimite: aviso.fechaLimite,
+      fechaLimiteAproximada: aviso.fechaLimiteAproximada,
       diasPlazo: aviso.diasPlazo ?? null,
       pdfUrl: aviso.pdfUrl,
       pagina: aviso.pagina,

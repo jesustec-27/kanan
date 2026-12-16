@@ -24,6 +24,7 @@ import {
   ConverseCommand,
 } from '@aws-sdk/client-bedrock-runtime';
 import proj4 from 'proj4';
+import { fechaLimiteHabil } from './dias-inhabiles';
 
 const REGION = process.env.AWS_REGION ?? 'us-east-1';
 export const MODELO_BEDROCK =
@@ -59,6 +60,32 @@ export type AvisoExtraido = {
 export const urlEdicion = (fecha: string, n: number) =>
   `https://www.yucatan.gob.mx/docs/diario_oficial/diarios/${fecha.slice(0, 4)}/${fecha}_${n}.pdf`;
 
+/**
+ * Reintenta una operación de red o de modelo. Una falla pasajera no puede
+ * costarle a nadie el plazo de su aviso: la corrida es una vez al día y nadie
+ * está mirando cuando ocurre.
+ */
+async function reintenta<T>(
+  que: string,
+  intentos: number,
+  operacion: () => Promise<T>,
+  registra: (mensaje: string) => void = () => {},
+): Promise<T> {
+  let ultima: unknown;
+  for (let i = 1; i <= intentos; i++) {
+    try {
+      return await operacion();
+    } catch (e) {
+      ultima = e;
+      registra(
+        `  ${que}: intento ${i} de ${intentos} falló (${e instanceof Error ? e.message : e})`,
+      );
+      if (i < intentos) await new Promise((r) => setTimeout(r, 2000 * i));
+    }
+  }
+  throw ultima;
+}
+
 /** El sitio responde 200 con una página HTML cuando el archivo no existe. */
 const esPdf = (bytes: Uint8Array) =>
   new TextDecoder().decode(bytes.slice(0, 5)) === '%PDF-';
@@ -68,7 +95,7 @@ export async function descargaEdiciones(fecha: string) {
   const ediciones: { url: string; n: number; bytes: Uint8Array }[] = [];
   for (let n = 1; n <= 5; n++) {
     const url = urlEdicion(fecha, n);
-    const r = await fetch(url);
+    const r = await reintenta(`descarga de ${fecha}_${n}`, 3, () => fetch(url));
     if (!r.ok) continue;
     const bytes = new Uint8Array(await r.arrayBuffer());
     if (!esPdf(bytes)) continue;
@@ -213,21 +240,6 @@ function limpia(aviso: AvisoExtraido): AvisoExtraido {
 }
 
 /**
- * Cinco días hábiles después de la publicación.
- * ponytail: solo salta sábados y domingos; faltan los días inhábiles oficiales
- * del calendario de la SDS, que pueden recorrer la fecha uno o dos días.
- */
-export function fechaLimite(publicacion: string, dias = 5) {
-  const d = new Date(`${publicacion}T12:00:00Z`);
-  let habiles = 0;
-  while (habiles < dias) {
-    d.setUTCDate(d.getUTCDate() + 1);
-    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) habiles++;
-  }
-  return d.toISOString().slice(0, 10);
-}
-
-/**
  * Rango de la zona UTM 16N dentro de Yucatán. Las dos franjas no se traslapan,
  * así que sirven para saber si un número es coordenada este o norte, y para
  * reconocer cuándo el OCR movió el punto decimal.
@@ -333,6 +345,7 @@ export function centroEnLatLng(vertices: Vertice[] | null | undefined) {
 export type AvisoDelDia = AvisoExtraido & {
   fechaPublicacion: string;
   fechaLimite: string;
+  fechaLimiteAproximada: boolean;
   pdfUrl: string;
   pagina: number;
   lat: number | null;
@@ -369,17 +382,31 @@ export async function avisosDelDia(
 
     const textos: string[] = [];
     for (let pag = paginas.inicio; pag <= paginas.fin; pag++) {
-      textos.push(`===== PÁGINA ${pag} =====\n${await ocr(bytes, pag)}`);
+      const texto = await reintenta(
+        `Textract de la página ${pag}`,
+        3,
+        () => ocr(bytes, pag),
+        registra,
+      );
+      textos.push(`===== PÁGINA ${pag} =====\n${texto}`);
     }
     const texto = textos.join('\n');
     registra(`  _${n}: Textract devolvió ${texto.length} caracteres`);
 
-    for (const aviso of await extraeAvisos(texto)) {
+    const extraidos = await reintenta(
+      `extracción con ${MODELO_BEDROCK}`,
+      3,
+      () => extraeAvisos(texto),
+      registra,
+    );
+    for (const aviso of extraidos) {
       const centro = centroEnLatLng(aviso.coordenadasUtm);
+      const limite = fechaLimiteHabil(fecha, aviso.diasPlazo ?? 5);
       resultado.push({
         ...aviso,
         fechaPublicacion: fecha,
-        fechaLimite: fechaLimite(fecha, aviso.diasPlazo ?? 5),
+        fechaLimite: limite.fecha,
+        fechaLimiteAproximada: limite.aproximada,
         pdfUrl: url,
         pagina: aviso.paginaInicio ?? paginas.inicio,
         lat: centro?.lat ?? null,

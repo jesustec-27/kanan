@@ -46,3 +46,9 @@ número, el horario como cron en la misma propiedad), el patrón de
 permiso de datos va con `allow.resource()`. Verificado de punta a punta: 11
 avisos de 7 ediciones de 2026 guardados, con coordenadas correctas, y cuatro
 recargas sin duplicados.
+
+**2026-12-16 (días inhábiles).** Calendario oficial de días inhábiles para
+calcular la fecha límite, con su base legal. El skill `aws-amplify` no se usó
+aquí: la tarea fue de investigación jurídica y de lógica de fechas, sin tocar
+recursos de Amplify. Sí se usó el pipeline de la app para leer el acuerdo, que
+viene escaneado en el Diario Oficial del 5 de diciembre de 2025.

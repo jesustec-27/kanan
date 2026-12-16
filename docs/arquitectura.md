@@ -145,3 +145,45 @@ del prompt y de la limpieza, para que lo que se prueba sea lo que corre.
   `Variable 'coordenadasUtm' has an invalid value`.
 - Cada corrida: 11 s, 199 MB de memoria, 2 a 5 páginas de Textract y una llamada
   a Bedrock. El horario vive en EventBridge Scheduler, no en EventBridge Rules.
+
+## La fecha límite (2026-12-16)
+
+El plazo son cinco días hábiles, y de ahí depende todo lo que la app promete.
+Las reglas salen de la **Ley de Actos y Procedimientos Administrativos del
+Estado de Yucatán**:
+
+- **Artículo 55:** son inhábiles los sábados, domingos, 1 de enero, primer lunes
+  de febrero, martes de carnaval, tercer lunes de marzo, 1 de mayo, 16 de
+  septiembre, tercer lunes de noviembre, 1 de diciembre cada seis años cuando hay
+  transmisión del Ejecutivo Federal, y 25 de diciembre; "así como aquellos en que
+  se suspendan labores por acuerdo del titular de la dependencia correspondiente,
+  publicado en el Diario Oficial".
+- **Artículo 58:** los términos se cuentan por días hábiles y empiezan a correr
+  el día hábil siguiente.
+- **Artículo 57:** si el último día cae inhábil, el plazo se recorre al siguiente
+  hábil.
+
+Ese "acuerdo del titular" es lo que manda en la práctica: cada diciembre, la
+Secretaría de Administración y Finanzas publica el calendario del año siguiente
+para todas las oficinas del gobierno estatal, y **agrega días que la ley no
+menciona**. El de 2026 (oficio SAF/1301/2025, D.O. 2025-12-05, pág. 6) suma
+Viernes Santo, el 5 de mayo, el 2 de noviembre y el 18 de diciembre.
+
+Por eso `amplify/shared/dias-inhabiles.ts` tiene dos caminos:
+
+| Caso | Qué usa | `fechaLimiteAproximada` |
+| --- | --- | --- |
+| Año con calendario publicado (2026) | la lista oficial, tal cual | `false` |
+| Año sin calendario (2027, al 16 de diciembre de 2026) | solo los días del artículo 55 | `true` |
+
+Sin calendario, el cálculo **se queda corto, nunca largo**: faltan días
+inhábiles, así que la fecha sale antes que la real. Decir "vence el 8" cuando
+vence el 9 hace que la gente se apure; al revés sería dejarla fuera del plazo.
+
+El calendario de 2026 se encontró con el mismo pipeline de la app: el aviso está
+en el sumario como "DÍAS CONSIDERADOS INHÁBILES PARA EL AÑO 2026" y la página
+viene escaneada, así que la leyó Textract.
+
+`scripts/prueba-datos/prueba-dias-inhabiles.ts` comprueba 13 casos, incluidos
+tres plazos que cruzan un día inhábil y el carnaval de 2027 derivado de la fecha
+de Pascua.

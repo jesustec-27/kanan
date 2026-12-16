@@ -25,7 +25,7 @@ for (const a of [...data].sort((x, y) =>
   console.log(
     `${a.fechaPublicacion}  ${a.expediente} · ${a.municipio}${a.localidad ? `, ${a.localidad}` : ''}` +
       `\n            ${a.tipoProyecto}${a.nombreProyecto ? ` "${a.nombreProyecto}"` : ''}` +
-      `\n            vence ${a.fechaLimite} · ${a.lat?.toFixed(5) ?? '—'}, ${a.lng?.toFixed(5) ?? '—'}` +
+      `\n            vence ${a.fechaLimite}${a.fechaLimiteAproximada ? ' (aproximada)' : ''} · ${a.lat?.toFixed(5) ?? '—'}, ${a.lng?.toFixed(5) ?? '—'}` +
       ` · ${vertices} vértices · ${a.estado} · confianza ${a.confianza}` +
       `\n            ${a.pdfUrl} pág ${a.pagina}\n`,
   );

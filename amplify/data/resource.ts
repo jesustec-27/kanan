@@ -38,6 +38,11 @@ const schema = a
 
         fechaPublicacion: a.date().required(),
         fechaLimite: a.date().required(),
+        // El cálculo depende del calendario de días inhábiles que la Secretaría
+        // de Administración y Finanzas publica cada diciembre. Mientras no exista
+        // el del año del plazo, la fecha se marca como aproximada y la ficha lo
+        // dice: puede recorrerse hacia adelante, nunca hacia atrás.
+        fechaLimiteAproximada: a.boolean(),
         diasPlazo: a.integer(),
 
         // Siempre, para que cada ficha pueda ligar al documento original.

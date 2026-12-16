@@ -93,19 +93,20 @@ Meta: saber si la idea es viable antes de invertir tres semanas.
 - [x] Prueba manual: pasar 3 páginas por Textract en la consola y pegar el texto en Bedrock con un prompt de extracción. **Hecho, pero automatizado:** 4 páginas por Textract desde el script, no a mano en la consola.
 - [x] Decisión: si 3 de 3 avisos salen con municipio, expediente y fecha correctos, se sigue. Si no, ver plan B. **Se sigue:** 2 de 2 avisos correctos (municipio, expediente y fechas). Falta ampliar a las otras 7 ediciones.
 - [x] Crear el repo en GitHub y el proyecto Amplify Gen 2 (React + Vite) con el asistente; primer despliegue a la URL pública. **Hecho:** <https://github.com/jesustec-27/kanan> y <https://main.d1u13qwtnbl9gt.amplifyapp.com>.
+- [ ] Vigilar el Diario Oficial hasta fin de diciembre: en cuanto la Secretaría de Administración y Finanzas publique el **calendario de días inhábiles 2027**, agregarlo a `amplify/shared/dias-inhabiles.ts` con su edición y página. Hasta entonces, los plazos de 2027 salen marcados como aproximados.
 - [ ] Empezar el trámite de WhatsApp Business en Meta (tarda días). **Único pendiente de la semana 0.** Se hace desde la consola de AWS: End User Messaging → Social messaging → Add WhatsApp business account.
 
 ### Semana 1 · 21–27 dic · Ingesta automática
 
 Meta: que cada mañana los avisos nuevos lleguen solos a la base de datos. Cuenta con 24–25 dic perdidos por Navidad.
 
-**Hecha el 16 de diciembre, cinco días antes de lo planeado.** Falta solo el calendario de días inhábiles oficiales.
+**Hecha completa el 16 de diciembre, cinco días antes de lo planeado.**
 
 - [x] Modelo de datos en Amplify Data: `Aviso` y `Suscripcion`. **Cambios frente a este borrador:** se quitó `resumen` (`descripcion` ya lo cubre) y se agregaron `coordenadasUtm`, `lat`, `lng`, `tablajes`, `superficieM2` y `confianza`, porque la prueba de datos demostró que los avisos sí traen esa información. El `Aviso` se identifica por su expediente, así que recargar un día actualiza en vez de duplicar.
 - [x] Función programada diaria (Amplify Function con horario, 7:00 en Mérida). **Sin S3:** Textract acepta el PDF en bytes y el documento original ya es público y permanente en el sitio del Estado, así que guardarlo otra vez sería una copia de algo ya publicado (ver `docs/arquitectura.md`).
 - [x] Detectar en el índice la línea "SE OTORGA PLAZO PARA CONSULTA PÚBLICA" y su número de página. **Ojo:** también viene en plural, "SE OTORGAN PLAZOS PARA CONSULTAS PÚBLICAS", cuando la edición trae varios avisos; buscar solo el singular perdía 4 de 7 ediciones, y en silencio.
 - [x] Textract sobre esa página, y Bedrock para devolver JSON con los campos del modelo. El aviso ocupa dos páginas, no una: el expediente está en la segunda.
-- [ ] Calcular la fecha límite contando cinco días hábiles (sin fines de semana ni días inhábiles oficiales). **A medias:** ya salta sábados y domingos, pero **faltan los días inhábiles oficiales de la SDS**, que pueden recorrer la fecha uno o dos días. Es justo lo que la app promete, así que no puede quedarse así. Marcado en el código con un comentario `ponytail:`.
+- [x] Calcular la fecha límite contando cinco días hábiles (sin fines de semana ni días inhábiles oficiales). **Hecho con el calendario oficial:** el de 2026 sale del oficio SAF/1301/2025 (D.O. 2025-12-05, pág. 6) y las reglas generales del artículo 55 de la Ley de Actos y Procedimientos Administrativos. El de 2027 **aún no se publica**: mientras tanto, los avisos de 2027 llevan la fecha marcada como aproximada y la ficha lo dirá.
 - [x] Cargar los avisos de 2026 ya conocidos para tener datos de demo. **No hizo falta a mano:** se invocó la misma función diaria con cada fecha. Hay 11 avisos en la base, de 7 ediciones.
 - [x] Guardar siempre la liga al PDF original y la página, para verificar. También se guarda el texto completo del OCR en `textoOriginal`.
 
