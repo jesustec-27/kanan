@@ -20,3 +20,11 @@ desde cero. Se cambió `amplify.yml` a `npm install`. Segundo build: SUCCEED.
 Diario Oficial → sumario → Textract → Bedrock (Nova Micro) → JSON. El skill
 `aws-amplify` no se usó aquí: la tarea no toca recursos de Amplify, solo SDKs de
 AWS. Resultado: 2 de 2 avisos con municipio, expediente y fechas correctos.
+
+**2026-12-16 (ampliación a 9 ediciones).** Se corrieron las 7 ediciones restantes
+de 2026. Aparecieron cuatro fallas del script, todas corregidas y verificadas
+contra el texto del OCR: el renglón del sumario también viene en plural
+("SE OTORGAN PLAZOS PARA CONSULTAS PÚBLICAS"), el sitio responde 200 con HTML
+cuando el PDF no existe, un mismo día puede tener varias ediciones, y una
+edición puede traer varios avisos. Resultado final: 11 avisos de 7 ediciones,
+11 de 11 con municipio y expediente correctos.

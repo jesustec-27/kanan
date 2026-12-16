@@ -25,12 +25,30 @@ import {
 const REGION = 'us-east-1';
 const MODELO = 'amazon.nova-micro-v1:0';
 const SALIDA = new URL('./salida/', import.meta.url).pathname;
-const RENGLON_SDS = /SE OTORGA PLAZO PARA CONSULTA/i;
+// El sumario usa singular con un aviso y plural cuando la edición trae varios.
+const RENGLON_SDS = /SE OTORGAN? PLAZOS? PARA CONSULTAS? P[ÚU]BLICAS?/i;
 
-/** Ediciones con aviso de la SDS confirmado, y lo que debe salir de ellas. */
-const ESPERADO: Record<string, { municipio: string; expediente: string }> = {
-  '2026-06-01': { municipio: 'Mérida', expediente: '007/2026' },
-  '2026-08-19': { municipio: 'Mérida', expediente: 'MIA-169/2025' },
+/** Avisos confirmados a mano contra el texto del OCR, para detectar regresiones. */
+const ESPERADO: Record<string, { municipio: string; expediente: string }[]> = {
+  '2026-01-09': [
+    { municipio: 'Mérida', expediente: '230/2025' },
+    { municipio: 'Conkal', expediente: '109/2025' },
+  ],
+  '2026-01-19': [{ municipio: 'Ucú', expediente: '245/2025' }],
+  '2026-04-17': [
+    { municipio: 'Mérida', expediente: '030/2026' },
+    { municipio: 'Kanasín', expediente: '220/2025' },
+  ],
+  '2026-06-01': [{ municipio: 'Mérida', expediente: '007/2026' }],
+  '2026-06-09': [
+    { municipio: 'Conkal', expediente: '017/2026' },
+    { municipio: 'Yaxkukul', expediente: '252/2025' },
+  ],
+  '2026-08-19': [{ municipio: 'Mérida', expediente: 'MIA-169/2025' }],
+  '2026-08-28': [
+    { municipio: 'Samahil', expediente: 'MIA-043/2026' },
+    { municipio: 'Tekax', expediente: '110/2026' },
+  ],
 };
 
 const textract = new TextractClient({ region: REGION });
@@ -39,21 +57,37 @@ const bedrock = new BedrockRuntimeClient({ region: REGION });
 const urlEdicion = (fecha: string, n: number) =>
   `https://www.yucatan.gob.mx/docs/diario_oficial/diarios/${fecha.slice(0, 4)}/${fecha}_${n}.pdf`;
 
-/** Prueba _1.pdf, _2.pdf… hasta que una exista. Guarda en disco para no volver a bajarla. */
-async function descargaEdicion(fecha: string) {
+/** `%PDF-` al inicio. El sitio responde 200 con una página HTML cuando el archivo no existe. */
+const esPdf = (bytes: Uint8Array) =>
+  new TextDecoder().decode(bytes.slice(0, 5)) === '%PDF-';
+
+/**
+ * Todas las ediciones del día: un mismo día puede tener varias (_1, _2…) y el
+ * aviso de la SDS no siempre está en la primera. Se guardan en disco.
+ */
+async function descargaEdiciones(fecha: string) {
+  const ediciones: { url: string; n: number; bytes: Uint8Array }[] = [];
   for (let n = 1; n <= 5; n++) {
     const url = urlEdicion(fecha, n);
     const archivo = `${SALIDA}${fecha}_${n}.pdf`;
     if (existsSync(archivo)) {
-      return { url, n, bytes: new Uint8Array(await readFile(archivo)) };
+      const bytes = new Uint8Array(await readFile(archivo));
+      if (esPdf(bytes)) ediciones.push({ url, n, bytes });
+      continue;
     }
     const r = await fetch(url);
     if (!r.ok) continue;
     const bytes = new Uint8Array(await r.arrayBuffer());
+    if (!esPdf(bytes)) continue;
     await writeFile(archivo, bytes);
-    return { url, n, bytes };
+    ediciones.push({ url, n, bytes });
   }
-  throw new Error(`No existe ninguna edición del ${fecha} (se probó _1 a _5)`);
+  if (!ediciones.length) {
+    throw new Error(
+      `No existe ninguna edición del ${fecha} (se probó _1 a _5)`,
+    );
+  }
+  return ediciones;
 }
 
 /**
@@ -100,10 +134,16 @@ const INSTRUCCIONES = `Eres un asistente que convierte avisos oficiales en datos
 Recibes el texto, extraído por OCR, de un aviso de consulta pública de impacto
 ambiental publicado por la Secretaría de Desarrollo Sustentable de Yucatán.
 
-Devuelve ÚNICAMENTE un objeto JSON, sin explicaciones y sin bloques de código, así:
+El texto puede contener VARIOS avisos: uno por cada número de expediente. Cada
+página viene marcada con "===== PÁGINA n =====".
 
+Devuelve ÚNICAMENTE un objeto JSON, sin explicaciones y sin bloques de código, con
+un elemento en "avisos" por cada expediente distinto que encuentres:
+
+{ "avisos": [
 {
-  "tipoProyecto": "categoría corta en minúsculas: fraccionamiento, plaza comercial, granja porcícola, banco de material, hotel, gasolinera, otro",
+  "paginaInicio": número de página donde empieza ese aviso,
+  "tipoProyecto": "una sola de estas categorías, en minúsculas: fraccionamiento (vivienda, lotes), plaza comercial (locales, bodegas, oficinas), tienda de autoservicio, granja porcícola, granja avícola, banco de material, hotel, gasolinera, planta industrial, otro",
   "descripcion": "una frase con lo que se pretende hacer",
   "nombreProyecto": "nombre del proyecto que el aviso pone entre comillas, copiado sin las comillas, o null",
   "promovente": "persona o empresa que solicita, o null",
@@ -116,12 +156,25 @@ Devuelve ÚNICAMENTE un objeto JSON, sin explicaciones y sin bloques de código,
   "superficieM2": número de metros cuadrados de la superficie total, o null,
   "confianza": "alta | media | baja: qué tan legible venía el texto"
 }
+] }
 
 Reglas estrictas:
 - Si un dato no aparece en el texto, pon null. NUNCA lo inventes ni lo deduzcas.
 - Copia el expediente exactamente como está escrito: el formato varía ("007/2026", "MIA-169/2025"), no lo normalices.
 - El OCR puede traer errores de números; no los corrijas, cópialos tal cual.
-- Si hay muchas coordenadas, incluye solo las primeras tres.`;
+- Si hay muchas coordenadas, incluye solo las primeras tres.
+- Un aviso puede ocupar dos páginas: el nombre y la ubicación suelen estar en la
+  primera y el expediente en la segunda. No los separes en dos avisos.
+- La ubicación del proyecto es solo la que sigue a "pretendida ubicación".
+- Dos direcciones del aviso NO son la ubicación del proyecto y hay que ignorarlas:
+  el pie de página de la Secretaría ("Calle 64 núm. 437 ... Col. Centro ... Mérida")
+  y el domicilio donde se consulta la Manifestación ("oficinas de esta Dependencia").
+  Si el proyecto no trae localidad propia, "localidad" va en null.
+- "localidad" lleva solo el nombre del lugar (localidad, comisaría o colonia). Si el
+  aviso únicamente da una dirección de calles y números, pon null.
+- "tipoProyecto" tiene que concordar con la descripción que tú mismo escribes: si son
+  locales comerciales o bodegas no es un fraccionamiento, y si son lotes o viviendas
+  no es una plaza comercial. Decide por lo que el aviso dice que se va a construir.`;
 
 async function extraeConBedrock(texto: string) {
   const r = await bedrock.send(
@@ -135,7 +188,10 @@ async function extraeConBedrock(texto: string) {
   const crudo = r.output?.message?.content?.[0]?.text ?? '';
   const json = crudo.slice(crudo.indexOf('{'), crudo.lastIndexOf('}') + 1);
   if (!json) throw new Error(`Bedrock no devolvió JSON:\n${crudo}`);
-  return JSON.parse(json) as Record<string, unknown>;
+  const { avisos } = JSON.parse(json) as { avisos?: Record<string, unknown>[] };
+  if (!avisos?.length)
+    throw new Error(`Bedrock no encontró ningún aviso:\n${json}`);
+  return avisos;
 }
 
 /**
@@ -156,42 +212,58 @@ function fechaLimite(publicacion: string, dias = 5) {
 async function procesa(fecha: string) {
   console.log(`\n${'═'.repeat(70)}\n  ${fecha}\n${'═'.repeat(70)}`);
 
-  const { url, bytes } = await descargaEdicion(fecha);
-  console.log(`PDF      ${url}`);
+  const ediciones = await descargaEdiciones(fecha);
+  console.log(`Ediciones ${ediciones.map((e) => `_${e.n}`).join(' ')}`);
 
-  const paginas = await paginasDelAviso(bytes);
-  if (!paginas) {
-    console.log('Sumario  sin aviso de la SDS en esta edición');
-    return null;
+  const avisos: Record<string, unknown>[] = [];
+  for (const { url, n, bytes } of ediciones) {
+    const paginas = await paginasDelAviso(bytes);
+    if (!paginas) {
+      console.log(`  _${n}      sin aviso de la SDS en el sumario`);
+      continue;
+    }
+    console.log(
+      `  _${n}      aviso(s) de la SDS en ${paginas.inicio === paginas.fin ? `la página ${paginas.inicio}` : `las páginas ${paginas.inicio}-${paginas.fin}`}`,
+    );
+
+    // Se marca cada página para que el modelo pueda decir dónde empieza cada aviso.
+    const textos: string[] = [];
+    for (let pag = paginas.inicio; pag <= paginas.fin; pag++) {
+      textos.push(`===== PÁGINA ${pag} =====\n${await ocr(bytes, pag)}`);
+    }
+    const texto = textos.join('\n');
+    await writeFile(`${SALIDA}${fecha}_${n}-ocr.txt`, texto);
+    console.log(
+      `  _${n}      Textract: ${texto.length} caracteres de ${textos.length} página(s)`,
+    );
+
+    for (const aviso of await extraeConBedrock(texto)) {
+      avisos.push({
+        ...aviso,
+        fechaPublicacion: fecha,
+        fechaLimite: fechaLimite(fecha),
+        pdfUrl: url,
+        pagina: aviso.paginaInicio ?? paginas.inicio,
+      });
+    }
+    console.log(`  _${n}      Bedrock: ${avisos.length} aviso(s)`);
   }
-  console.log(
-    `Sumario  aviso de la SDS en ${paginas.inicio === paginas.fin ? `la página ${paginas.inicio}` : `las páginas ${paginas.inicio}-${paginas.fin}`}`,
-  );
 
-  const textos: string[] = [];
-  for (let p = paginas.inicio; p <= paginas.fin; p++) {
-    textos.push(await ocr(bytes, p));
+  if (avisos.length) {
+    await writeFile(
+      `${SALIDA}${fecha}-avisos.json`,
+      JSON.stringify(avisos, null, 2),
+    );
+    for (const a of avisos) {
+      console.log(
+        `\n  · pág ${a.pagina} · ${a.expediente} · ${a.municipio}` +
+          `${a.localidad ? `, ${a.localidad}` : ''} · ${a.tipoProyecto}` +
+          `${a.nombreProyecto ? ` "${a.nombreProyecto}"` : ''}` +
+          `${Array.isArray(a.coordenadasUtm) && a.coordenadasUtm.length ? ' · con coordenadas UTM' : ' · SIN coordenadas'}`,
+      );
+    }
   }
-  const texto = textos.join('\n');
-  await writeFile(`${SALIDA}${fecha}-ocr.txt`, texto);
-  console.log(
-    `Textract ${texto.length} caracteres de ${textos.length} página(s)`,
-  );
-
-  const aviso = {
-    ...(await extraeConBedrock(texto)),
-    fechaPublicacion: fecha,
-    fechaLimite: fechaLimite(fecha),
-    pdfUrl: url,
-    pagina: paginas.inicio,
-  };
-  await writeFile(
-    `${SALIDA}${fecha}-aviso.json`,
-    JSON.stringify(aviso, null, 2),
-  );
-  console.log(`Bedrock  ${MODELO}\n`);
-  console.log(JSON.stringify(aviso, null, 2));
-  return aviso;
+  return avisos;
 }
 
 const fechas = process.argv.slice(2).length
@@ -202,25 +274,40 @@ await mkdir(SALIDA, { recursive: true });
 let fallas = 0;
 let verificados = 0;
 for (const fecha of fechas) {
-  let aviso;
+  let avisos: Record<string, unknown>[] = [];
   try {
-    aviso = await procesa(fecha);
+    avisos = await procesa(fecha);
   } catch (e) {
     fallas++;
-    console.log(`Error    ${e instanceof Error ? e.message : String(e)}`);
+    console.log(`Error     ${e instanceof Error ? e.message : String(e)}`);
     continue;
   }
 
-  const esperado = ESPERADO[fecha];
-  if (!aviso || !esperado) continue;
+  const esperados = ESPERADO[fecha];
+  if (!esperados) continue;
 
-  for (const [campo, valor] of Object.entries(esperado)) {
-    const obtenido = String(aviso[campo as keyof typeof aviso] ?? '');
-    const bien = obtenido.toLowerCase() === valor.toLowerCase();
+  console.log('');
+  for (const esperado of esperados) {
+    const encontrado = avisos.find(
+      (a) =>
+        String(a.expediente).toLowerCase() ===
+        esperado.expediente.toLowerCase(),
+    );
+    const bien =
+      encontrado &&
+      String(encontrado.municipio).toLowerCase() ===
+        esperado.municipio.toLowerCase();
     if (!bien) fallas++;
     verificados++;
     console.log(
-      `\n${bien ? '✓' : '✗'} ${campo}: "${obtenido}"${bien ? '' : ` (esperado "${valor}")`}`,
+      bien
+        ? `✓ ${esperado.expediente} · ${esperado.municipio}`
+        : `✗ ${esperado.expediente} · ${esperado.municipio} (no se extrajo: ${encontrado ? `municipio "${encontrado.municipio}"` : 'expediente ausente'})`,
+    );
+  }
+  if (avisos.length > esperados.length) {
+    console.log(
+      `  (se extrajeron ${avisos.length}, la tabla solo verifica ${esperados.length})`,
     );
   }
 }
