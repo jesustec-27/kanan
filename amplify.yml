@@ -3,7 +3,7 @@ frontend:
   phases:
     build:
       commands:
-        - npm ci
+        - npm install
         - npm run build
   artifacts:
     baseDirectory: dist
