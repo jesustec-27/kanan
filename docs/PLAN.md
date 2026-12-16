@@ -86,13 +86,13 @@ Meta: saber si la idea es viable antes de invertir tres semanas.
 - [x] Revisar en la pestaña Rules del concurso que México sea elegible.
 - [x] Crear o revisar el perfil en builder.aws.com.
 - [x] Crear la cuenta de AWS y una alerta de presupuesto de 10 USD (AWS Budgets).
-- [ ] Instalar Node 20+, Git, AWS CLI 2.35 o más reciente y el asistente de código.
-- [ ] Correr `aws configure agent-toolkit`, instalar `aws-amplify` y guardar la captura de prueba.
-- [ ] Activar en Bedrock el acceso a un modelo (por ejemplo, Claude Haiku o Amazon Nova) en us-east-1.
-- [ ] Descargar 8–10 ediciones del Diario Oficial con avisos de la SDS (lista en la sección de pendientes).
-- [ ] Prueba manual: pasar 3 páginas por Textract en la consola y pegar el texto en Bedrock con un prompt de extracción.
-- [ ] Decisión: si 3 de 3 avisos salen con municipio, expediente y fecha correctos, se sigue. Si no, ver plan B.
-- [ ] Crear el repo en GitHub y el proyecto Amplify Gen 2 (React + Vite) con el asistente; primer despliegue a la URL pública.
+- [x] Instalar Node 20+, Git, AWS CLI 2.35 o más reciente y el asistente de código. **Hecho:** AWS CLI 2.44.1 por Homebrew, Claude Code como asistente.
+- [x] Correr `aws configure agent-toolkit`, instalar `aws-amplify` y guardar la captura de prueba. **Hecho:** `aws agent-toolkit add-skill --skill-name aws-amplify --agent claude-code` (v3); salida guardada en `docs/evidencia/`.
+- [x] Activar en Bedrock el acceso a un modelo (por ejemplo, Claude Haiku o Amazon Nova) en us-east-1. **Hecho:** no hubo que solicitar acceso, en esta cuenta los modelos serverless ya venían habilitados. Verificados con una llamada real: `amazon.nova-micro-v1:0`, `amazon.nova-lite-v1:0` y `us.anthropic.claude-haiku-4-5-20251001-v1:0` (este último solo existe como inference profile, de ahí el prefijo `us.`).
+- [ ] Descargar 8–10 ediciones del Diario Oficial con avisos de la SDS (lista en la sección de pendientes). **Van 2 de 9:** 1 jun y 19 ago. El script las baja solas con `npx tsx scripts/prueba-datos/prueba-aviso.ts AAAA-MM-DD`.
+- [x] Prueba manual: pasar 3 páginas por Textract en la consola y pegar el texto en Bedrock con un prompt de extracción. **Hecho, pero automatizado:** 4 páginas por Textract desde el script, no a mano en la consola.
+- [x] Decisión: si 3 de 3 avisos salen con municipio, expediente y fecha correctos, se sigue. Si no, ver plan B. **Se sigue:** 2 de 2 avisos correctos (municipio, expediente y fechas). Falta ampliar a las otras 7 ediciones.
+- [x] Crear el repo en GitHub y el proyecto Amplify Gen 2 (React + Vite) con el asistente; primer despliegue a la URL pública. **Hecho:** <https://github.com/jesustec-27/kanan> y <https://main.d1u13qwtnbl9gt.amplifyapp.com>.
 - [ ] Empezar el trámite de WhatsApp Business en Meta (tarda días).
 
 ### Semana 1 · 21–27 dic · Ingesta automática
