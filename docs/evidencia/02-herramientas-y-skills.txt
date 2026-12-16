@@ -1,0 +1,20 @@
+$ aws --version
+aws-cli/2.44.1 Python/3.15.3 Darwin/25.5.0 source/arm64
+
+$ node --version
+v24.14.0
+
+$ git --version
+git version 2.51.0
+
+$ aws agent-toolkit list-installed-skills
+{
+    "skills": [
+        {
+            "agent": "Claude Code",
+            "name": "aws-amplify",
+            "path": "/Users/jesustec/.claude/skills/aws-amplify/SKILL.md"
+        }
+    ]
+}
+

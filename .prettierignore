@@ -1,0 +1,7 @@
+dist
+amplify_outputs*.json
+package-lock.json
+
+# documentos que escribe Jesús, no los toca el formateador
+CLAUDE.md
+docs/

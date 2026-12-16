@@ -1,0 +1,220 @@
+# Plan del hackathon: Kanan
+
+Dec 16, 2026 @Jesús
+
+## Resumen y fechas clave
+
+Kanan ("cuidar" en maya) es una app web que avisa a vecinos y organizaciones de Yucatán cuando un proyecto entra a consulta pública de impacto ambiental, antes de que se venza el plazo de cinco días hábiles. Se presenta en [Amplify Your Ideas](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae/amplify-your-ideas-competition), categoría _social good_.
+
+**El problema.** La Secretaría de Desarrollo Sustentable (SDS) publica cada solicitud de permiso ambiental en el Diario Oficial del Estado. Desde ese día corren cinco días hábiles para revisar la Manifestación de Impacto Ambiental (MIA), y solo en persona, en sus oficinas del centro de Mérida. Casi nadie se entera a tiempo.
+
+**Qué hace la app:** lee el Diario Oficial cada día, extrae los avisos con IA, los pone en un mapa con cuenta regresiva y avisa a quien sigue ese municipio.
+
+| Fecha                                | Qué pasa                                           |
+| ------------------------------------ | -------------------------------------------------- |
+| 16–20 dic 2026                       | Preparación y prueba con PDFs reales               |
+| 21 dic – 10 ene                      | Construcción en tres semanas                       |
+| 14 ene 2027                          | Entrega propia (un día de margen)                  |
+| 15 ene 2027, 23:59 hora del Pacífico | Cierre oficial (01:59 del 16 ene en Mérida)        |
+| Semana del 18 ene                    | Filtro 1: top 100                                  |
+| Semana del 25 ene                    | Filtro 2: 50 finalistas                            |
+| Semana del 1 feb                     | Una semana para corregir con comentarios de jueces |
+| Semana del 22 feb                    | Ganadores                                          |
+
+**Requisitos de entrega:**
+
+- App web desplegada en AWS Amplify, dentro del plan gratuito.
+- La app tiene que funcionar en su URL pública durante todo el juicio.
+- Prueba de que el skill de Amplify del Agent Toolkit for AWS se instaló y se usó para construirla.
+- Repositorio en GitHub con README.
+- Video de menos de 3 minutos con la app funcionando.
+- Artículo de más de 500 palabras.
+- Etiqueta `#social-good`, obra original y nunca publicada.
+
+**Evaluación:** innovación técnica, ejecución, utilidad para un usuario concreto, y creatividad del video y el artículo. Cada criterio vale 25 %.
+
+## Quién hace qué: tú, la IA de AWS y Claude
+
+La "IA de AWS" que exige el concurso no construye la app sola. Es un complemento para el asistente de programación que tú manejes; tú decides qué se construye y revisas lo que escribe.
+
+**1. Agent Toolkit for AWS: la IA que te ayuda a construir.** Es un paquete de _skills_ (instrucciones expertas) y un servidor MCP que se instala dentro de un asistente de código: [Kiro, Claude Code, Cursor o Codex](https://aws.amazon.com/products/developer-tools/agent-toolkit-for-aws/). El skill [aws-amplify](https://www.skills.sh/aws/agent-toolkit-for-aws/aws-amplify) le enseña al asistente a usar bien Amplify Gen 2: login, base de datos, archivos, funciones y despliegue. Tú le pides algo ("agrega suscripciones por municipio"), él escribe el código y tú lo pruebas y corriges.
+
+**2. Amazon Bedrock y Textract: la IA dentro de tu app.** Es otra cosa. Textract lee el texto de las páginas escaneadas del Diario Oficial. Bedrock (un modelo de lenguaje) convierte ese texto en datos: municipio, expediente, tipo de proyecto y fecha límite. Esto corre en la nube cada día, ya con la app publicada.
+
+**3. Claude (este chat): tu copiloto de planeación.** Investigo, armo el plan y te ayudo a redactar los prompts del asistente y de Bedrock. También reviso código y errores que me pegues, y te ayudo con el guion del video y el artículo. No tengo acceso a tu cuenta de AWS ni a tu computadora, así que no ejecuto nada ahí.
+
+**4. Tú: el responsable del proyecto.** Creas las cuentas, instalas las herramientas, guías al asistente, pruebas cada función, hablas con usuarios reales, grabas el video y entregas.
+
+**Qué asistente usar.** Kiro es el asistente de AWS; usarlo luce bien ante jueces de AWS. Claude Code también es compatible oficialmente. Elige el que puedas pagar o ya tengas, y no lo cambies a mitad del proyecto.
+
+**Cómo probar que usaste el skill.** Las reglas no dicen en qué formato. Guarda evidencia desde el primer día:
+
+- Captura del comando `aws agent-toolkit list-installed-skills` donde aparezca `aws-amplify`.
+- Capturas de sesiones donde el asistente carga el skill.
+- Una sección "Cómo se construyó" en el README y en el artículo.
+- Pregunta en el foro o canal del concurso qué formato esperan.
+
+## Arquitectura
+
+Todo vive en un proyecto de Amplify Gen 2: la función programada, la base de datos, el login y el hosting. Textract y Bedrock se llaman desde la función diaria.
+
+```
+Cada mañana (7:00 en Mérida), automático:
+Diario Oficial (PDF) → Función diaria (Lambda) → Textract → Bedrock → Amplify Data
+                                                                         │
+                         ┌───────────────────────────────────────────────┤
+                         ▼                                               ▼
+                  App web (mapa, fichas)                       Función de alertas
+                         │                                               │
+                         ▼                                               ▼
+                      Persona  ◄───────────────────────────  Alerta (correo o WhatsApp)
+                         │
+                         ▼
+             Compartir por WhatsApp → grupos locales (colonia, ejido)
+```
+
+La fila de arriba corre sola cada mañana. La de abajo es lo que ve la gente: el mapa, la alerta y el botón para reenviar el aviso a los grupos del pueblo.
+
+## Plan semana a semana
+
+El orden protege lo más riesgoso: primero se comprueba que los datos se pueden leer, y solo después se construye la app. Cada semana cierra con algo funcionando en la URL pública.
+
+### Semana 0 · 16–20 dic · Preparación y prueba de datos
+
+Meta: saber si la idea es viable antes de invertir tres semanas.
+
+- [x] Revisar en la pestaña Rules del concurso que México sea elegible.
+- [x] Crear o revisar el perfil en builder.aws.com.
+- [x] Crear la cuenta de AWS y una alerta de presupuesto de 10 USD (AWS Budgets).
+- [ ] Instalar Node 20+, Git, AWS CLI 2.35 o más reciente y el asistente de código.
+- [ ] Correr `aws configure agent-toolkit`, instalar `aws-amplify` y guardar la captura de prueba.
+- [ ] Activar en Bedrock el acceso a un modelo (por ejemplo, Claude Haiku o Amazon Nova) en us-east-1.
+- [ ] Descargar 8–10 ediciones del Diario Oficial con avisos de la SDS (lista en la sección de pendientes).
+- [ ] Prueba manual: pasar 3 páginas por Textract en la consola y pegar el texto en Bedrock con un prompt de extracción.
+- [ ] Decisión: si 3 de 3 avisos salen con municipio, expediente y fecha correctos, se sigue. Si no, ver plan B.
+- [ ] Crear el repo en GitHub y el proyecto Amplify Gen 2 (React + Vite) con el asistente; primer despliegue a la URL pública.
+- [ ] Empezar el trámite de WhatsApp Business en Meta (tarda días).
+
+### Semana 1 · 21–27 dic · Ingesta automática
+
+Meta: que cada mañana los avisos nuevos lleguen solos a la base de datos. Cuenta con 24–25 dic perdidos por Navidad.
+
+- [ ] Modelo de datos en Amplify Data: `Aviso` (tipo, municipio, localidad, expediente, empresa, fecha de publicación, fecha límite, página del PDF, resumen, estado) y `Suscripcion` (usuario, municipios, canal).
+- [ ] Función programada diaria (Amplify Function con horario, 7:00 en Mérida) que descarga las ediciones del día a S3.
+- [ ] Detectar en el índice la línea "SE OTORGA PLAZO PARA CONSULTA PÚBLICA" y su número de página.
+- [ ] Textract sobre esa página, y Bedrock para devolver JSON con los campos del modelo.
+- [ ] Calcular la fecha límite contando cinco días hábiles (sin fines de semana ni días inhábiles oficiales).
+- [ ] Cargar a mano los avisos de 2026 ya conocidos para tener datos de demo.
+- [ ] Guardar siempre la liga al PDF original y la página, para verificar.
+
+### Semana 2 · 28 dic – 3 ene · Mapa y fichas
+
+Meta: que una persona entre y entienda en 10 segundos qué está en consulta cerca de ella.
+
+- [ ] Ubicación aproximada: tabla de municipios y localidades de Yucatán (catálogo de INEGI) con sus coordenadas.
+- [ ] Mapa (MapLibre con Amazon Location Service) con un punto por aviso, en color según los días que quedan.
+- [ ] Ficha de cada proyecto: qué es, dónde, cuántos días quedan, dónde y en qué horario consultar la MIA, y la liga al aviso original.
+- [ ] Botón "Compartir por WhatsApp" con mensaje listo para reenviar (liga `wa.me`, sin costo).
+- [ ] Lista y filtro por municipio; diseño pensado primero para celular.
+- [ ] Aviso visible: "Información extraída automáticamente; verifica en el documento oficial".
+
+### Semana 3 · 4–10 ene · Alertas y pulido
+
+Meta: cerrar el ciclo completo, del aviso publicado a la notificación.
+
+- [ ] Login con Amplify Auth y suscripción a uno o más municipios.
+- [ ] Función que, al guardarse un aviso nuevo, notifica a los suscriptores por correo (Amazon SES).
+- [ ] Si Meta ya aprobó: mensaje de WhatsApp con plantilla aprobada (AWS End User Messaging Social).
+- [ ] Generador de observaciones: Bedrock ayuda a redactar un escrito a partir de lo que la persona quiere señalar.
+- [ ] Contador público de impacto: avisos detectados, personas suscritas, alertas enviadas.
+- [ ] Pruebas con 3–5 personas reales (vecinos, alguien de un colectivo); anotar qué no entienden y corregir.
+- [ ] Manejo de errores: PDF que no existe, OCR vacío, respuesta inválida de Bedrock.
+
+### Semana 4 · 11–14 ene · Entregables
+
+Meta: entregar el 14 de enero con la app estable.
+
+- [ ] Congelar funciones el 11 de enero; solo corregir errores.
+- [ ] README completo (ver sección de entregables).
+- [ ] Grabar el video de menos de 3 minutos.
+- [ ] Escribir el artículo de más de 500 palabras.
+- [ ] Revisar que la app funcione en celular y computadora, sin sesión iniciada.
+- [ ] Enviar el proyecto en Builder Center con `#social-good` el 14 de enero.
+- [ ] Dejar la app encendida y vigilada hasta el anuncio de ganadores (semana del 22 feb).
+
+## Pendientes que solo puedes hacer tú
+
+Ninguna IA puede crear tus cuentas, aceptar términos ni hablar con los usuarios por ti. Estos son los primeros, en orden.
+
+**Cuentas y trámites**
+
+- [ ] Confirmar la elegibilidad de México en la pestaña Rules.
+- [ ] Cuenta de AWS con tarjeta; activar MFA en el usuario raíz y trabajar con un usuario de IAM Identity Center.
+- [ ] Alerta de presupuesto de 10 USD. Bedrock y Textract no son gratis, aunque a esta escala cuestan centavos.
+- [ ] Perfil en builder.aws.com con la etiqueta del concurso.
+- [ ] Cuenta de Meta Business y número para WhatsApp Business (opcional, pero empiézalo ya).
+- [ ] En Amazon SES: verificar el correo remitente y pedir salir del modo sandbox. Mientras esté en sandbox, solo envía a direcciones verificadas.
+
+**Instalación**
+
+- [ ] Node 20+, Git, AWS CLI 2.35+ y el asistente elegido (Kiro o Claude Code).
+- [ ] `aws configure agent-toolkit` y luego `aws agent-toolkit add-skill --skill-name aws-amplify`.
+- [ ] Captura de `aws agent-toolkit list-installed-skills` como prueba.
+
+**Datos de prueba**
+
+Estas fechas de 2026 tuvieron avisos de consulta de la SDS. El archivo sigue el patrón `yucatan.gob.mx/docs/diario_oficial/diarios/2026/2026-MM-DD_N.pdf`, donde `N` es el número de edición del día (prueba 1, 2, 3…):
+
+- [ ] 9 ene, 19 ene, 17 abr, 1 jun (confirmada, página 6), 9 jun, 3 jul, 19 ago (confirmada, página 6), 28 ago, 2 dic.
+
+**Personas**
+
+- [ ] Hablar con 3–5 usuarios posibles: un vecino de una comisaría, alguien de un colectivo ambiental, alguien de un ejido. Pregunta cómo se enteran hoy de los proyectos y por dónde les gustaría recibir el aviso.
+- [ ] Pedir permiso para usar una frase suya en el video.
+
+## Riesgos y plan B
+
+El riesgo más grande es la lectura automática de los avisos; por eso se prueba en la semana 0.
+
+| Riesgo                                                             | Señal                                  | Plan B                                                                                           |
+| ------------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| México no es elegible                                              | No aparece en Rules                    | Buscar otro concurso con la misma app; el trabajo no se pierde                                   |
+| El OCR o Bedrock leen mal los avisos                               | Menos de 3 de 3 correctos en la prueba | Revisión humana: la IA propone, un administrador confirma con un clic antes de publicar          |
+| Cambia la URL del Diario Oficial o falta una edición               | La función no encuentra el PDF         | Reintentar con `_1` a `_5`, registrar el error y permitir carga manual                           |
+| Meta no aprueba WhatsApp a tiempo                                  | Sin aprobación al 6 ene                | Correo + botón de compartir; WhatsApp se cuenta en el video como siguiente paso                  |
+| SES sigue en sandbox                                               | No llegan correos a direcciones nuevas | Pedir salida desde la semana 0; para la demo, verificar los correos de los evaluadores de prueba |
+| Costos fuera del plan gratuito                                     | Alerta de presupuesto                  | Bajar la frecuencia, usar un modelo pequeño y procesar solo páginas de la SDS                    |
+| La IA inventa un dato                                              | Campo sin respaldo en el texto         | Mostrar siempre la liga a la página original y marcar "verificar"                                |
+| La revisión de finalistas (1–7 feb) choca con tu llegada a Granada | —                                      | Dejar el código ordenado y una lista de mejoras lista antes de viajar                            |
+
+Por ética, la app solo publica lo que ya es público en el Diario Oficial, sin datos personales adicionales.
+
+## Entregables finales
+
+Los tres entregables cuentan la misma historia: un plazo de cinco días que nadie ve, y una app que lo hace visible.
+
+**README del repositorio**
+
+1. Qué problema resuelve, en dos frases, con la liga a la app.
+2. Captura del mapa y de una ficha.
+3. Arquitectura (el diagrama de este documento).
+4. Cómo se construyó: asistente usado, skill `aws-amplify` y capturas de prueba.
+5. Cómo correrlo localmente (`npx ampx sandbox`, `npm run dev`).
+6. Límites conocidos (ubicación aproximada, avisos que hay que verificar) y siguientes pasos.
+
+**Video de menos de 3 minutos**
+
+1. 0:00–0:25 · El problema: el aviso en el Diario Oficial, cinco días hábiles, consulta solo en persona.
+2. 0:25–0:45 · La persona: un vecino o colectivo que se entera cuando ya pasó el plazo.
+3. 0:45–2:05 · Demo: mapa, ficha con cuenta regresiva, suscripción, llega la alerta, compartir por WhatsApp.
+4. 2:05–2:35 · Cómo funciona por dentro: Textract, Bedrock y Amplify, y el agente con el skill.
+5. 2:35–2:55 · Impacto medido y siguiente paso.
+
+**Artículo de más de 500 palabras.** Tiene que cubrir lo que piden las reglas:
+
+- [ ] Cómo se construyó.
+- [ ] El problema.
+- [ ] Un momento "ajá" (por ejemplo, descubrir que los avisos vienen escaneados).
+- [ ] Un consejo o recurso útil.
+- [ ] Lo aprendido.
+- [ ] Cuánto cuesta mantenerla al mes (con cifras reales de tu factura de AWS).

@@ -1,0 +1,82 @@
+# Kanan
+
+> _Kanan_ significa "cuidar" en maya.
+
+**Kanan avisa a vecinos, ejidos y colectivos de Yucatán cuando un proyecto entra a
+consulta pública de impacto ambiental, antes de que se venza el plazo.**
+
+Cuando alguien pide un permiso ambiental en Yucatán (un fraccionamiento, una granja, un
+banco de material), la Secretaría de Desarrollo Sustentable publica un aviso en el Diario
+Oficial del Estado. Desde ese día corren **cinco días hábiles** para revisar la
+Manifestación de Impacto Ambiental, y solo **en persona**, en las oficinas del centro de
+Mérida. Casi nadie se entera a tiempo.
+
+Kanan lee el Diario Oficial cada mañana, extrae los avisos con IA, los pone en un mapa
+con cuenta regresiva y le escribe a quien sigue ese municipio.
+
+🔗 **App en línea:** _pendiente (se publica en Amplify Hosting)_
+
+## Estado
+
+En construcción. Diciembre de 2026 — enero de 2027. Hoy la URL muestra una página
+"próximamente"; el plan semana a semana está en [`docs/PLAN.md`](docs/PLAN.md).
+
+## Cómo funciona
+
+Una función programada descarga la edición del día, busca en el sumario la línea
+"SE OTORGA PLAZO PARA CONSULTA PÚBLICA", pasa esa página por **Amazon Textract**
+(los avisos vienen escaneados) y manda el texto a **Amazon Bedrock**, que devuelve el
+aviso como JSON: tipo de proyecto, municipio, expediente y plazo. El diagrama completo
+está en [`docs/arquitectura.md`](docs/arquitectura.md).
+
+Cada aviso guarda siempre la liga al PDF original y su número de página, y la interfaz
+muestra: _"Información extraída automáticamente; verifica en el documento oficial"._
+
+## Cómo correrlo
+
+Necesitas Node 20+, Git, AWS CLI 2.35+ y credenciales de AWS en `us-east-1`.
+
+```bash
+npm install
+npx ampx sandbox      # crea tu backend de pruebas y escribe amplify_outputs.json
+npm run dev           # http://localhost:5173
+```
+
+`amplify_outputs.json` se genera solo y **no se sube al repo**. Sin él la app no compila,
+así que corre el sandbox antes que `npm run dev`.
+
+| Script                            | Qué hace                                               |
+| --------------------------------- | ------------------------------------------------------ |
+| `npm run dev`                     | Servidor de desarrollo (Vite)                          |
+| `npm run build`                   | Compila TypeScript y genera `dist/`                    |
+| `npm run sandbox`                 | `ampx sandbox`: backend de pruebas en tu cuenta de AWS |
+| `npm run lint` / `lint:fix`       | Linter (oxlint)                                        |
+| `npm run format` / `format:check` | Formateador (Prettier)                                 |
+
+## Cómo se construyó
+
+- **Asistente:** Claude Code (Opus 5).
+- **Skill del Agent Toolkit for AWS:** `aws-amplify` v3, instalado con
+  `aws agent-toolkit add-skill --skill-name aws-amplify --agent claude-code` y cargado en
+  cada tarea de Amplify. El skill decidió Gen 2 frente a Gen 3, el orden del scaffolding y
+  las reglas de `.gitignore`.
+- **Evidencia:** salida de `aws agent-toolkit list-installed-skills`, capturas y bitácora
+  en [`docs/evidencia/`](docs/evidencia/).
+- **IA dentro de la app:** Amazon Textract (OCR de páginas escaneadas) y Amazon Bedrock
+  (texto → JSON).
+
+## Stack
+
+Amplify Gen 2 (Auth, Data, Storage, Functions) · React + Vite + TypeScript ·
+Textract · Bedrock · MapLibre con Amazon Location Service · SES · `us-east-1`.
+
+## Límites conocidos
+
+- La ubicación en el mapa es **aproximada**: los avisos no traen coordenadas, se usa el
+  centro de la localidad (catálogo de INEGI).
+- La extracción es automática y puede equivocarse; por eso cada ficha liga al PDF oficial.
+- Kanan solo publica lo que ya es público en el Diario Oficial del Estado.
+
+## Licencia
+
+Pendiente.
