@@ -15,3 +15,8 @@ Agent Toolkit for AWS. Es la prueba que pide el concurso.
 `package-lock.json` por el árbol de dependencias de dev del CLI de Amplify
 (`Missing @aws-cdk/toolkit-lib@1.19.0 from lock file`), ni regenerando el lock
 desde cero. Se cambió `amplify.yml` a `npm install`. Segundo build: SUCCEED.
+
+**2026-12-16 (segunda tarea).** Script `scripts/prueba-datos/prueba-aviso.ts`:
+Diario Oficial → sumario → Textract → Bedrock (Nova Micro) → JSON. El skill
+`aws-amplify` no se usó aquí: la tarea no toca recursos de Amplify, solo SDKs de
+AWS. Resultado: 2 de 2 avisos con municipio, expediente y fechas correctos.

@@ -14,9 +14,13 @@
     "sandbox": "ampx sandbox"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1191.0",
+    "@aws-sdk/client-textract": "^3.1191.0",
     "aws-amplify": "^6.22.3",
+    "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "unpdf": "^3.1.0"
   },
   "devDependencies": {
     "@aws-amplify/backend": "^1.25.1",
