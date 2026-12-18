@@ -16,7 +16,7 @@ import { poligonoEnLatLng } from '../amplify/shared/coordenadas';
 import type { Urgencia } from './plazo';
 import { albarrada, arboles, VACIO } from './terreno3d';
 import type { Cenotes } from '../amplify/shared/cenotes';
-import type { CeldasArboles } from '../amplify/shared/terreno';
+import type { CeldasArboles, Entorno } from '../amplify/shared/terreno';
 import { leeJson } from './leeJson';
 
 export type Punto = {
@@ -33,7 +33,14 @@ export type Punto = {
 /** El proyecto que se ve en 3D (solo en computadora). */
 export type Foco = Pick<
   Schema['Aviso']['type'],
-  'expediente' | 'coordenadasUtm' | 'superficieM2' | 'lat' | 'lng' | 'cenotes'
+  | 'expediente'
+  | 'coordenadasUtm'
+  | 'superficieM2'
+  | 'lat'
+  | 'lng'
+  | 'cenotes'
+  | 'fuente'
+  | 'entorno'
 >;
 
 const client = generateClient<Schema>();
@@ -182,6 +189,33 @@ export default function Mapa({
         },
       });
       // Cenotes conocidos del terreno enfocado (amplify/shared/cenotes.ts).
+      // Zona aproximada de un proyecto federal: su terreno no se publica.
+      m.addSource('zona', { type: 'geojson', data: VACIO });
+      m.addLayer({
+        id: 'zona',
+        type: 'line',
+        source: 'zona',
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': 2.5,
+          'line-dasharray': [2, 2],
+        },
+      });
+      m.addLayer({
+        id: 'zona-nombre',
+        type: 'symbol',
+        source: 'zona',
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': 'Zona aproximada',
+          'text-size': 13,
+        },
+        paint: {
+          'text-color': '#ffffff',
+          'text-halo-color': '#1b2a24',
+          'text-halo-width': 1.5,
+        },
+      });
       m.addSource('cenotes', { type: 'geojson', data: VACIO });
       m.addLayer({
         id: 'cenotes',
@@ -297,9 +331,36 @@ export default function Mapa({
       'avisos',
       f && anillo ? ['!=', ['get', 'expediente'], f.expediente] : null,
     );
+    const zona =
+      f?.fuente === 'gaceta_semarnat' && f.lat != null && f.lng != null
+        ? circulo(f.lng, f.lat, leeJson<Entorno>(f.entorno)?.radioM ?? 5000)
+        : null;
+    fuente('zona').setData(
+      zona
+        ? {
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'LineString', coordinates: zona },
+          }
+        : VACIO,
+    );
     if (!f) {
       fuente('albarrada').setData(VACIO);
       pinta(m, ultimos.current, true);
+      return;
+    }
+    if (zona) {
+      // Federal: se ve la zona entera, no un acercamiento a un terreno.
+      fuente('albarrada').setData(VACIO);
+      const caja = new LngLatBounds();
+      for (const p of zona) caja.extend(p);
+      const camara = m.cameraForBounds(caja, {
+        padding: { top: 60, bottom: 60, left: 60, right: 60 },
+        bearing: -15,
+        pitch: 45,
+        maxZoom: 14,
+      });
+      if (camara) m.flyTo({ ...camara, pitch: 45, duration: 2000 });
       return;
     }
     fuente('albarrada').setData(albarrada(anillo));
@@ -380,6 +441,18 @@ export default function Mapa({
 // Pinta los puntos y encuadra el mapa en ellos: al cargar y al filtrar por
 // municipio, para que no se amontonen en Mérida a la escala del estado. Con un
 // proyecto enfocado solo pinta: la cámara es del proyecto.
+/** Un círculo de `radioM` metros, cerrado, como lista de [lng, lat]. */
+function circulo(lng: number, lat: number, radioM: number) {
+  const mLng = 111_320 * Math.cos((lat * Math.PI) / 180);
+  return Array.from({ length: 65 }, (_, i) => {
+    const a = (i / 64) * 2 * Math.PI;
+    return [
+      lng + (radioM * Math.cos(a)) / mLng,
+      lat + (radioM * Math.sin(a)) / 110_574,
+    ] as [number, number];
+  });
+}
+
 function pinta(m: MapaGL, puntos: Punto[], animar: boolean, encuadra = true) {
   (m.getSource('avisos') as GeoJSONSource | undefined)?.setData(
     geojson(puntos),

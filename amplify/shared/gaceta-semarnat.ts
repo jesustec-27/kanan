@@ -16,13 +16,15 @@
  *    suelo) y «RESOLUTIVOS». Solo las de ingresados abren el plazo;
  *  - cada renglón empieza con su número y la entidad («41 YUCATÁN PROGRESO
  *    31YU2026TD115 …») y sigue con una descripción larga en mayúsculas;
- *  - no trae coordenadas: solo el municipio.
+ *  - no trae coordenadas: solo el municipio y, a veces en la descripción, la
+ *    localidad («localidad de Chablekal») y cuánto monte se desmontará.
  */
 import { extractText, getDocumentProxy } from 'unpdf';
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { bedrock, esPdf, MODELO_IMPACTO, reintenta } from './diario-oficial';
 import { fechaLimiteHabil } from './dias-inhabiles';
 import municipios from './municipios.json';
+import localidades from './localidades.json';
 
 export const urlGaceta = (anio: number, n: number) =>
   `https://sinat.semarnat.gob.mx:8443/Gacetas/archivos${anio}/gaceta_${String(n).padStart(4, '0')}-${String(anio).slice(2)}.pdf`;
@@ -84,9 +86,15 @@ export function filasDeYucatan(paginas: string[]): FilaGaceta[] {
         const n = Number(m[1]);
         const resto = seccion.slice(m.index! + 1);
         const fin = resto.search(new RegExp(`\\n${n + 1} [A-ZÁÉÍÓÚÑ]`));
-        const texto = (fin > 0 ? resto.slice(0, fin) : resto)
+        let texto = (fin > 0 ? resto.slice(0, fin) : resto)
           .replace(/@@PAGINA \d+@@/g, '')
           .trim();
+        // El último renglón de una página no debe llevarse el pie ni lo que
+        // sigue (una fe de erratas de otro estado, por ejemplo).
+        const pie = texto.search(
+          /Ciudad de México,?\s*(?:a\s+)?\d{1,2} de [a-zé]+ de \d{4}|Avenida Ejército Nacional/i,
+        );
+        if (pie > 0) texto = texto.slice(0, pie).trim();
         const clave = texto.match(CLAVE)?.[0];
         if (clave) filas.push({ pagina: paginaDe(m.index!), clave, texto });
       }
@@ -110,6 +118,85 @@ export function municipioDe(nombre?: string | null) {
     : null;
 }
 
+const LOCALIDADES = localidades as unknown as Record<
+  string,
+  Record<string, [number, number]>
+>;
+
+/**
+ * El punto más cercano que se puede dar: el centro de la localidad que dice
+ * la descripción o, si no, la cabecera del municipio. Si la localidad no está
+ * en el municipio del renglón pero el texto nombra otro municipio donde sí
+ * está (la gaceta a veces se equivoca de columna), se usa ese.
+ */
+export function ubicacionDe(
+  municipio: { nombre: string; centro: [number, number] },
+  localidad: string | null | undefined,
+  texto: string,
+) {
+  const buscada = quitaAcentos(
+    (localidad ?? '').replace(
+      /^(localidad|comisar[íi]a|colonia|ejido|puerto|poblado|pueblo)( de)?\s+/i,
+      '',
+    ),
+  );
+  if (buscada) {
+    const en = (mun: string) =>
+      Object.entries(LOCALIDADES[mun] ?? {}).find(
+        ([n]) => quitaAcentos(n) === buscada,
+      );
+    const propia = en(municipio.nombre);
+    if (propia)
+      return {
+        municipio: municipio.nombre,
+        localidad: propia[0],
+        centro: propia[1],
+        sobre: 'localidad' as const,
+      };
+    const textoSin = quitaAcentos(texto);
+    for (const mun of Object.keys(LOCALIDADES)) {
+      const otra = en(mun);
+      if (otra && textoSin.includes(`municipio de ${quitaAcentos(mun)}`))
+        return {
+          municipio: mun,
+          localidad: otra[0],
+          centro: otra[1],
+          sobre: 'localidad' as const,
+        };
+    }
+  }
+  return {
+    municipio: municipio.nombre,
+    localidad: null,
+    centro: municipio.centro,
+    sobre: 'municipio' as const,
+  };
+}
+
+/**
+ * Lo que el renglón declara que se desmontará: «cambio de uso del suelo de
+ * áreas forestales, en una superficie de 51.30 ha, con vegetación de tipo
+ * selva baja caducifolia». Sin esa frase con su cifra, nada.
+ */
+export function desmonteDelTexto(texto: string) {
+  const t = texto.replace(/\s+/g, ' ');
+  const m = t.match(
+    /CAMBIO DE USO DEL? SUELO[^.]{0,160}?SUPERFICIE (?:TOTAL )?(?:DE )?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(HA\b|HECT[ÁA]REAS|M2|M²)/i,
+  );
+  if (!m) return null;
+  const n = Number(m[1].replace(/,/g, ''));
+  const ha = /^H/i.test(m[2]) ? n : n / 10_000;
+  const v = t
+    .slice(m.index! + m[0].length, m.index! + m[0].length + 200)
+    .match(
+      /VEGETACI[ÓO]N (?:DE TIPO )?([A-ZÁÉÍÓÚÑ ]+?)(?=[,.;]| PARA | EN | CON )/i,
+    );
+  return {
+    hectareas: Math.round(ha * 100) / 100,
+    vegetacion: v ? v[1].trim().toLowerCase() : null,
+  };
+}
+
 export const INSTRUCCIONES_GACETA = `Recibes un renglón de la Gaceta Ecológica de Semarnat: un proyecto de Yucatán que entró a evaluación de impacto ambiental federal.
 
 El renglón trae, en este orden: número, entidad (YUCATÁN), municipio, clave (31YU…), PROMOVENTE (quien solicita: una persona, empresa, fideicomiso o dependencia), NOMBRE DEL PROYECTO, modalidad (MIA PARTICULAR, MIA REGIONAL, TRÁMITE UNIFICADO…), fecha de ingreso y, al final, una descripción larga. El promovente y el nombre del proyecto son cosas distintas: no los confundas.
@@ -120,6 +207,7 @@ Devuelve ÚNICAMENTE un objeto JSON, sin explicaciones y sin bloques de código:
   "municipio": "municipio de Yucatán, con mayúsculas y acentos normales (por ejemplo Progreso, Ucú, Tizimín)",
   "promovente": "quien solicita, copiado como viene",
   "nombreProyecto": "el nombre del proyecto (lo que va después del promovente y antes de la modalidad), copiado como viene",
+  "localidad": "la localidad, comisaría, colonia o ejido donde está el proyecto, si la descripción lo dice (por ejemplo Chablekal, Chelem, Sisal); solo el nombre, sin «localidad de»; null si no lo dice",
   "modalidad": "MIA particular, MIA regional, trámite unificado u otra, como venga",
   "tipoProyecto": "EXACTAMENTE una de estas categorías (solo el nombre, sin lo que va entre paréntesis), en minúsculas: fraccionamiento (vivienda, lotes), plaza comercial, tienda de autoservicio, granja porcícola, granja avícola, banco de material, hotel, gasolinera, planta industrial, parque solar, infraestructura (carreteras, vías de tren, puertos, líneas eléctricas, urbanización), desarrollo costero (casas, edificios o cabañas en la costa), otro",
   "descripcion": "una frase sencilla, en español normal (no en mayúsculas), con lo que se pretende hacer"
@@ -132,6 +220,7 @@ Reglas estrictas:
 export type ProyectoGaceta = {
   clave: string;
   municipio: string | null;
+  localidad?: string | null;
   promovente: string | null;
   nombreProyecto: string | null;
   modalidad: string | null;
@@ -177,6 +266,22 @@ export function superficiesDelTexto(texto: string) {
   return r;
 }
 
+const CATEGORIAS = [
+  'fraccionamiento',
+  'plaza comercial',
+  'tienda de autoservicio',
+  'granja porcícola',
+  'granja avícola',
+  'banco de material',
+  'hotel',
+  'gasolinera',
+  'planta industrial',
+  'parque solar',
+  'infraestructura',
+  'desarrollo costero',
+  'otro',
+];
+
 const mayuscula = (s: string | null) =>
   s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
@@ -186,7 +291,12 @@ export function limpiaProyecto(
   texto: string,
 ): ProyectoGaceta {
   // El modelo a veces copia la explicación de la categoría: «infraestructura (carreteras…)».
-  const tipo = p.tipoProyecto?.split('(')[0].trim().toLowerCase() || null;
+  const crudo = quitaAcentos(p.tipoProyecto?.split('(')[0] ?? '');
+  // Y a veces quita acentos («granja avicola»): se lleva a la categoría tal
+  // como la conoce impacto.ts, o a «otro».
+  const tipo = crudo
+    ? (CATEGORIAS.find((c) => quitaAcentos(c) === crudo) ?? 'otro')
+    : null;
   // La superficie no se le pide al modelo: confundía la coma de miles y
   // tomaba la huella de construcción. Se toma la mayor que el renglón dice,
   // que es la del predio (o la del cambio de uso de suelo).
@@ -202,6 +312,9 @@ export function limpiaProyecto(
 
 export type AvisoFederal = ProyectoGaceta & {
   municipio: string;
+  localidad: string | null;
+  sobre: 'localidad' | 'municipio';
+  desmonte: ReturnType<typeof desmonteDelTexto>;
   lat: number;
   lng: number;
   fechaPublicacion: string;
@@ -264,11 +377,15 @@ export async function avisosDeGaceta(
       );
       continue;
     }
+    const u = ubicacionDe(m, p.localidad, fila.texto);
     avisos.push({
       ...p,
-      municipio: m.nombre,
-      lng: m.centro[0],
-      lat: m.centro[1],
+      municipio: u.municipio,
+      localidad: u.localidad,
+      sobre: u.sobre,
+      desmonte: desmonteDelTexto(fila.texto),
+      lng: u.centro[0],
+      lat: u.centro[1],
       fechaPublicacion: fecha,
       fechaLimite,
       pdfUrl: url,

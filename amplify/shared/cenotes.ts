@@ -67,7 +67,10 @@ function aLaOrilla(lng: number, lat: number, pol: [number, number][]) {
  * ponytail: recorre los 1,369 cenotes por aviso; sobra para unos cuantos
  * avisos al día.
  */
-export function cenotesCerca(pol: [number, number][]): Cenotes {
+export function cenotesCerca(
+  pol: [number, number][],
+  radioM = RADIO_CENOTES_M,
+): Cenotes {
   const lista: CenoteCerca[] = [];
   let masCercano: CenoteCerca | null = null;
   for (const [lng, lat, nombre] of atlas as [number, number, string][]) {
@@ -76,14 +79,14 @@ export function cenotesCerca(pol: [number, number][]): Cenotes {
         ? 0
         : Math.round(aLaOrilla(lng, lat, pol));
     const c = { nombre, lng, lat, distanciaM };
-    if (distanciaM <= RADIO_CENOTES_M) lista.push(c);
+    if (distanciaM <= radioM) lista.push(c);
     if (!masCercano || distanciaM < masCercano.distanciaM) masCercano = c;
   }
   lista.sort((a, b) => a.distanciaM - b.distanciaM);
   return {
     dentro: lista.filter((c) => c.distanciaM === 0).length,
     cerca: lista.filter((c) => c.distanciaM > 0).length,
-    radioM: RADIO_CENOTES_M,
+    radioM,
     lista,
     masCercano,
     desdePunto: pol.length < 3,

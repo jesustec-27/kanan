@@ -108,3 +108,13 @@ del PDF y pasados a JSON con Bedrock (Nova Lite, un renglón a la vez). Se usó 
 skill `aws-amplify` (Gen 2: campos opcionales `cenotes`, `fuente` y `modalidad`
 en Amplify Data, y la función diaria revisa también la gaceta). Probado en la
 sandbox con las gacetas 55 a 62 de 2026; aún no se une a `main`.
+
+## 2026-12-18 · Proyectos federales: zona aproximada y monte en juego
+
+Los federales se ubican en la localidad que dice la gaceta (catálogo de 9,785
+localidades de INEGI) o en la cabecera. Se mide con WorldCover un círculo de
+2 km (o 5 km) alrededor, se lee el desmonte que la gaceta declara y, si no lo
+dice, se estima con la superficie del predio, marcado como estimación. El mapa
+vuela a la zona punteada al elegirlos. Se usó el skill `aws-amplify` (Gen 2:
+campo opcional `entorno` en Amplify Data). Probado en la sandbox con las
+gacetas 55 a 62; aún no se une a `main`.

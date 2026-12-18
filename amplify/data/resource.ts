@@ -24,6 +24,10 @@ const schema = a
         // expediente (31YU2026U0082) y no traen coordenadas.
         fuente: a.enum(['diario_oficial', 'gaceta_semarnat']),
         modalidad: a.string(),
+        // Solo federales: qué hay en un círculo alrededor del punto
+        // aproximado y lo que la gaceta declara que se desmontará (Entorno,
+        // en amplify/shared/terreno.ts).
+        entorno: a.json(),
 
         tipoProyecto: a.string(),
         nombreProyecto: a.string(),

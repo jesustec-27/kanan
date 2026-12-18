@@ -12,11 +12,16 @@ import {
 import {
   avisosDeGaceta,
   DIAS_CONSULTA_FEDERAL,
+  type AvisoFederal,
 } from '../../shared/gaceta-semarnat';
-import type { Terreno } from '../../shared/terreno';
+import type { Entorno, Terreno } from '../../shared/terreno';
 import { cenotesCerca, type Cenotes } from '../../shared/cenotes';
 import { poligonoEnLatLng } from '../../shared/coordenadas';
-import { coberturaDelTerreno } from '../../shared/terreno';
+import {
+  coberturaDelTerreno,
+  coberturaDeZona,
+  parteArbolada,
+} from '../../shared/terreno';
 
 const { resourceConfig, libraryOptions } =
   await getAmplifyDataClientConfig(env);
@@ -73,13 +78,18 @@ async function terrenoDe(
  */
 async function impactoDe(
   aviso: Parameters<typeof explicaImpacto>[0] & { expediente: string },
-  medido: { terreno: string | null; cenotes: string | null },
+  medido: {
+    terreno: string | null;
+    cenotes: string | null;
+    entorno?: string | null;
+  },
 ) {
   try {
     const impacto = await explicaImpacto({
       ...aviso,
       terreno: medido.terreno ? (JSON.parse(medido.terreno) as Terreno) : null,
       cenotes: medido.cenotes ? (JSON.parse(medido.cenotes) as Cenotes) : null,
+      entorno: medido.entorno ? (JSON.parse(medido.entorno) as Entorno) : null,
     });
     return JSON.stringify(impacto);
   } catch (e) {
@@ -233,6 +243,40 @@ async function ingestaDiario(fecha: string) {
  * Gacetas de Semarnat de un año, de `desde` a `hasta`; se detiene en la
  * primera que aún no sale. Devuelve el número de la última que sí existe.
  */
+/** Zona alrededor del punto aproximado de un proyecto federal. */
+const RADIO_LOCALIDAD_M = 2000;
+const RADIO_MUNICIPIO_M = 5000;
+
+async function entornoDe(a: AvisoFederal) {
+  const radioM =
+    a.sobre === 'localidad' ? RADIO_LOCALIDAD_M : RADIO_MUNICIPIO_M;
+  // Cenotes solo si se sabe la localidad: a 5 km del centro del municipio
+  // no dicen nada del terreno.
+  const cenotes =
+    a.sobre === 'localidad'
+      ? JSON.stringify(cenotesCerca([[a.lng, a.lat]], radioM))
+      : null;
+  try {
+    const zona = await coberturaDeZona(a.lng, a.lat, radioM);
+    if (!zona) return { cenotes, entorno: null };
+    const sup = a.superficieM2 ? a.superficieM2 / 10_000 : null;
+    const entorno: Entorno = {
+      ...zona,
+      radioM,
+      sobre: a.sobre,
+      lugar: a.localidad ?? a.municipio,
+      desmonteDeclaradoHa: a.desmonte?.hectareas ?? null,
+      vegetacion: a.desmonte?.vegetacion ?? null,
+      arbolesEstimadosHa:
+        sup != null ? Math.round(sup * parteArbolada(zona) * 10) / 10 : null,
+    };
+    return { cenotes, entorno: JSON.stringify(entorno) };
+  } catch (e) {
+    console.error(`  ${a.clave}: WorldCover no respondió:`, e);
+    return { cenotes, entorno: null };
+  }
+}
+
 async function ingestaGacetas(anio: number, desde: number, hasta: number) {
   let ultima = desde - 1;
   for (let n = desde; n <= hasta; n++) {
@@ -240,7 +284,8 @@ async function ingestaGacetas(anio: number, desde: number, hasta: number) {
     if (!avisos) break;
     ultima = n;
     for (const a of avisos) {
-      const sinMedir = { terreno: null, cenotes: null };
+      const zona = await entornoDe(a);
+      const medido = { terreno: null, ...zona };
       await guarda({
         expediente: a.clave,
         fuente: 'gaceta_semarnat',
@@ -250,11 +295,14 @@ async function ingestaGacetas(anio: number, desde: number, hasta: number) {
         descripcion: a.descripcion,
         promovente: a.promovente,
         municipio: a.municipio,
+        localidad: a.localidad,
         superficieM2: a.superficieM2 ?? null,
-        // Centro del municipio: la gaceta no trae coordenadas.
+        // Centro de la localidad o del municipio: la gaceta no trae
+        // coordenadas.
         lat: a.lat,
         lng: a.lng,
-        impacto: await impactoDe({ ...a, expediente: a.clave }, sinMedir),
+        ...zona,
+        impacto: await impactoDe({ ...a, expediente: a.clave }, medido),
         fechaPublicacion: a.fechaPublicacion,
         fechaLimite: a.fechaLimite,
         // Sin calendario de días inhábiles de Semarnat: puede ser más tarde.
@@ -307,18 +355,14 @@ async function recalculaTerreno() {
   if (errors?.length) throw new Error(JSON.stringify(errors));
   let medidos = 0;
   for (const a of data) {
+    // Los federales no tienen terreno: su zona se mide al cargar la gaceta
+    // (volver a cargarla con {"gacetas":…} la recalcula).
+    if (a.fuente === 'gaceta_semarnat') continue;
     const vertices =
       typeof a.coordenadasUtm === 'string'
         ? (JSON.parse(a.coordenadasUtm) as Vertice[])
         : null;
-    // Un proyecto de Semarnat está en el centro de su municipio: medir
-    // cenotes desde ahí sería inventar cercanía.
-    const medido = await terrenoDe(
-      a.expediente,
-      vertices,
-      a.superficieM2,
-      a.fuente === 'gaceta_semarnat' ? undefined : a,
-    );
+    const medido = await terrenoDe(a.expediente, vertices, a.superficieM2, a);
     const r = await client.models.Aviso.update({
       expediente: a.expediente,
       ...medido,
@@ -339,10 +383,11 @@ async function recalculaImpacto() {
   let explicados = 0;
   for (const a of data) {
     const impacto = await impactoDe(
-      { ...a, terreno: undefined, cenotes: undefined },
+      { ...a, terreno: undefined, cenotes: undefined, entorno: undefined },
       {
         terreno: typeof a.terreno === 'string' ? a.terreno : null,
         cenotes: typeof a.cenotes === 'string' ? a.cenotes : null,
+        entorno: typeof a.entorno === 'string' ? a.entorno : null,
       },
     );
     if (!impacto) continue;

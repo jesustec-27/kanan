@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { extractText, getDocumentProxy } from 'unpdf';
 import {
   avisosDeGaceta,
+  desmonteDelTexto,
+  ubicacionDe,
   fechaDeGaceta,
   filasDeYucatan,
   limpiaProyecto,
@@ -80,11 +82,40 @@ const limpio = limpiaProyecto(
 assert.equal(limpio.superficieM2, 1877.087);
 assert.equal(limpio.tipoProyecto, 'infraestructura');
 assert.equal(limpio.nombreProyecto, 'Uma lux caribe');
+// El último renglón de la página no se lleva el pie ni la fe de erratas.
+const ud121 = f62.find((f) => f.clave === '31YU2026UD121')!;
+assert.ok(!/Fe de erratas|Ejército Nacional/i.test(ud121.texto));
+assert.match(ud121.texto, /TERRENO A DESARROLLAR\.$/);
+
+// Desmonte declarado: solo con la frase de cambio de uso de suelo y su cifra.
+const u0082 = f62.find((f) => f.clave === '31YU2026U0082')!;
+assert.deepEqual(desmonteDelTexto(u0082.texto), {
+  hectareas: 51.3,
+  vegetacion: 'vegetación secundaria de selva baja caducifolia',
+});
+assert.equal(desmonteDelTexto(ud121.texto), null);
+
+// Ubicación: la localidad de la descripción, o la cabecera.
+const merida = municipioDe('Mérida')!;
+const chablekal = ubicacionDe(merida, 'localidad de Chablekal', '');
+assert.equal(chablekal.sobre, 'localidad');
+assert.ok(Math.abs(chablekal.centro[0] + 89.58) < 0.03);
+assert.ok(Math.abs(chablekal.centro[1] - 21.09) < 0.03);
+// La columna dice Dzidzantún; la descripción, Dzibilchaltún, Mérida.
+const dzib = ubicacionDe(
+  municipioDe('Dzidzantún')!,
+  'Dzibilchaltún',
+  'DE LA LOCALIDAD DE DZIBILCHALTÚN EN EL MUNICIPIO DE MÉRIDA, YUCATÁN',
+);
+assert.equal(dzib.municipio, 'Mérida');
+assert.equal(dzib.sobre, 'localidad');
+assert.equal(ubicacionDe(merida, 'Narnia', '').sobre, 'municipio');
+assert.equal(ubicacionDe(merida, null, '').sobre, 'municipio');
 console.log('Lector: bien\n');
 
 if (process.env.BEDROCK) {
   for (const a of (await avisosDeGaceta(2026, 62, console.log)) ?? [])
     console.log(
-      `${a.clave} · ${a.municipio} · ${a.tipoProyecto} · «${a.nombreProyecto}» de ${a.promovente} · ${a.superficieM2 ?? '—'} m² · pág ${a.pagina} · vence ${a.fechaLimite}\n   ${a.descripcion}`,
+      `${a.clave} · ${a.localidad ?? '(municipio)'}, ${a.municipio} · desmonte ${a.desmonte?.hectareas ?? '—'} · ${a.tipoProyecto} · «${a.nombreProyecto}» de ${a.promovente} · ${a.superficieM2 ?? '—'} m² · pág ${a.pagina} · vence ${a.fechaLimite}\n   ${a.descripcion}`,
     );
 }

@@ -19,7 +19,7 @@ import {
   type Urgencia,
 } from './plazo';
 import { leeJson } from './leeJson';
-import type { Terreno as Medicion } from '../amplify/shared/terreno';
+import type { Entorno, Terreno as Medicion } from '../amplify/shared/terreno';
 import type { Cenotes } from '../amplify/shared/cenotes';
 import {
   NIVELES,
@@ -60,6 +60,7 @@ const CAMPOS = [
   'terreno',
   'impacto',
   'cenotes',
+  'entorno',
   'fuente',
   'modalidad',
   'fechaPublicacion',
@@ -324,12 +325,7 @@ export default function App() {
               puntos={puntos}
               onElegir={abrir}
               satelite={escritorio}
-              // Un federal no tiene terreno: no hay nada que ver en 3D.
-              foco={
-                escritorio && avisoAbierto && !federal(avisoAbierto)
-                  ? avisoAbierto
-                  : null
-              }
+              foco={escritorio ? avisoAbierto : null}
               desmonte={desmonte}
             />
           </Suspense>
@@ -740,7 +736,8 @@ function Ficha({
               {federal(a) && (
                 <span className="tenue">
                   {' '}
-                  · ubicación aproximada: la gaceta solo dice el municipio
+                  · ubicación aproximada: centro{' '}
+                  {a.localidad ? `de ${a.localidad}` : 'del municipio'}
                 </span>
               )}
             </p>
@@ -813,18 +810,22 @@ function Ficha({
                 {federal(a) ? 'Según la gaceta' : 'Según el aviso'}
               </p>
             </section>
-            <section className="widget" aria-labelledby="w-arb">
-              <h3 id="w-arb">Árboles dentro</h3>
-              <p className="widget-n">{t ? `${ha(arbolesEn(t))} ha` : '—'}</p>
-              <p className="widget-nota">
-                {t
-                  ? `${Math.round((100 * arbolesEn(t)) / t.hectareasMedidas)} % del terreno`
-                  : 'No se pudo medir'}
-              </p>
-            </section>
+            {federal(a) ? (
+              <MonteFederal entorno={leeJson<Entorno>(a.entorno)} />
+            ) : (
+              <section className="widget" aria-labelledby="w-arb">
+                <h3 id="w-arb">Árboles dentro</h3>
+                <p className="widget-n">{t ? `${ha(arbolesEn(t))} ha` : '—'}</p>
+                <p className="widget-nota">
+                  {t
+                    ? `${Math.round((100 * arbolesEn(t)) / t.hectareasMedidas)} % del terreno`
+                    : 'No se pudo medir'}
+                </p>
+              </section>
+            )}
           </div>
 
-          <Huella medicion={t} federal={federal(a)} />
+          {federal(a) ? <Zona aviso={a} /> : <Huella medicion={t} />}
           <CenotesCerca aviso={a} />
           {t && <Cobertura medicion={t} />}
           {a.urgencia !== 'cerrado' &&
@@ -896,21 +897,14 @@ function Ficha({
  * la franja de alrededor que resiente el borde. Medido, no inventado: lo que
  * es estimación se dice.
  */
-function Huella({
-  medicion: t,
-  federal,
-}: {
-  medicion: Medicion | null | undefined;
-  federal?: boolean;
-}) {
+function Huella({ medicion: t }: { medicion: Medicion | null | undefined }) {
   if (!t)
     return (
       <section className="widget widget-oscuro" aria-labelledby="w-huella">
         <h3 id="w-huella">Monte en juego</h3>
         <p>
-          {federal
-            ? 'No se puede medir: la gaceta de Semarnat no publica las coordenadas del terreno. Vienen en la Manifestación de Impacto Ambiental.'
-            : 'No se pudo medir: las coordenadas del aviso no se leyeron bien y el terreno no se puede dibujar.'}
+          No se pudo medir: las coordenadas del aviso no se leyeron bien y el
+          terreno no se puede dibujar.
         </p>
       </section>
     );
@@ -959,6 +953,7 @@ const nivel = (a: AvisoBD) =>
     ...a,
     terreno: medicion(a),
     cenotes: leeJson<Cenotes>(a.cenotes),
+    entorno: leeJson<Entorno>(a.entorno),
   });
 
 /**
@@ -977,6 +972,7 @@ function Gravedad({
     ...a,
     terreno: t,
     cenotes: leeJson<Cenotes>(a.cenotes),
+    entorno: leeJson<Entorno>(a.entorno),
   });
   const imp = leeJson<Impacto>(a.impacto);
   const paso = NIVELES.indexOf(n.nivel);
@@ -1095,7 +1091,43 @@ const CLASE: Record<string, { nombre: string; color: string }> = {
   manglar: { nombre: 'Manglar', color: '#1f6b5a' },
 };
 
-function Cobertura({ medicion: t }: { medicion: Medicion }) {
+function Cobertura({
+  medicion: t,
+  enZona,
+}: {
+  medicion: Pick<Medicion, 'clases' | 'fuente' | 'hectareasMedidas'>;
+  /** En la zona de un federal: porcentajes, no hectáreas del terreno. */
+  enZona?: boolean;
+}) {
+  if (enZona)
+    return (
+      <>
+        <span className="barra" aria-hidden="true">
+          {t.clases.map((c) => (
+            <i
+              key={c.clase}
+              style={{
+                flexGrow: c.hectareas,
+                background: CLASE[c.clase]?.color,
+              }}
+            />
+          ))}
+        </span>
+        <ul className="clases">
+          {t.clases
+            .filter((c) => c.hectareas / t.hectareasMedidas >= 0.01)
+            .map((c) => (
+              <li key={c.clase}>
+                <i style={{ background: CLASE[c.clase]?.color }} />
+                {CLASE[c.clase]?.nombre ?? c.clase}
+                <span>
+                  {Math.round((100 * c.hectareas) / t.hectareasMedidas)} %
+                </span>
+              </li>
+            ))}
+        </ul>
+      </>
+    );
   return (
     <section className="widget" aria-labelledby="w-hoy">
       <h3 id="w-hoy">Qué hay hoy en el terreno</h3>
@@ -1122,6 +1154,88 @@ function Cobertura({ medicion: t }: { medicion: Medicion }) {
       <p className="widget-nota">
         Satélite {t.fuente.nombre} {t.fuente.anio}, cuadros de{' '}
         {t.fuente.resolucionM} m.
+      </p>
+    </section>
+  );
+}
+
+/** La tarjeta chica junto a «Superficie», para un proyecto federal. */
+function MonteFederal({ entorno: e }: { entorno: Entorno | null }) {
+  const declarado = e?.desmonteDeclaradoHa;
+  const estimado = e?.arbolesEstimadosHa;
+  return (
+    <section className="widget" aria-labelledby="w-arb">
+      <h3 id="w-arb">{declarado ? 'Desmonte' : 'Monte en juego'}</h3>
+      <p className="widget-n">
+        {declarado
+          ? `${ha(declarado)} ha`
+          : estimado != null
+            ? `~${ha(estimado)} ha`
+            : '—'}
+      </p>
+      <p className="widget-nota">
+        {declarado
+          ? 'Lo declara la gaceta'
+          : estimado != null
+            ? 'Estimación, ver abajo'
+            : 'No se puede estimar'}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Lo que hay alrededor de un proyecto federal, cuyo terreno exacto no se
+ * publica. Primero lo que la gaceta declara; luego una estimación dicha como
+ * tal; al final, qué ve el satélite en la zona.
+ */
+function Zona({ aviso: a }: { aviso: AvisoBD }) {
+  const e = leeJson<Entorno>(a.entorno);
+  const lugar = a.localidad ?? `el centro de ${a.municipio}`;
+  if (!e)
+    return (
+      <section className="widget widget-oscuro" aria-labelledby="w-zona">
+        <h3 id="w-zona">Monte en la zona</h3>
+        <p>
+          La gaceta no publica el terreno y el satélite no respondió al medir la
+          zona. Las cifras reales vienen en la Manifestación de Impacto
+          Ambiental.
+        </p>
+      </section>
+    );
+  return (
+    <section className="widget widget-oscuro" aria-labelledby="w-zona">
+      <h3 id="w-zona">Monte en la zona</h3>
+      {e.desmonteDeclaradoHa ? (
+        <p>
+          La gaceta dice que se pide cambiar el uso de suelo forestal de{' '}
+          <strong>{ha(e.desmonteDeclaradoHa)} ha</strong>
+          {e.vegetacion ? `, con ${e.vegetacion}` : ''}: es monte que se
+          desmontaría.
+        </p>
+      ) : e.arbolesEstimadosHa != null && a.superficieM2 ? (
+        <p>
+          <strong>Estimación:</strong> en {km(e.radioM)} alrededor de {lugar},
+          el{' '}
+          {Math.round((100 * (e.arbolesEstimadosHa * 10_000)) / a.superficieM2)}{' '}
+          % de lo que no está construido ni es agua es monte (árboles o
+          manglar). Si el predio de {ha(a.superficieM2 / 10_000)} ha se parece a
+          su alrededor, serían unas{' '}
+          <strong>{ha(e.arbolesEstimadosHa)} ha de monte</strong>. La cifra real
+          viene en la Manifestación de Impacto Ambiental.
+        </p>
+      ) : (
+        <p>
+          La gaceta no dice la superficie, así que no se puede estimar cuánto
+          monte hay en el predio.
+        </p>
+      )}
+      <Cobertura medicion={e} enZona />
+      <p className="widget-nota">
+        Satélite {e.fuente.nombre} {e.fuente.anio}, en un círculo de{' '}
+        {km(e.radioM)} alrededor del centro de{' '}
+        {e.sobre === 'localidad' ? 'la localidad' : 'la cabecera municipal'}: el
+        terreno exacto no se publica.
       </p>
     </section>
   );

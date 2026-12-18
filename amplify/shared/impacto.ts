@@ -10,7 +10,7 @@
  *    a mano) para que adapte, no para que invente.
  */
 import type { Cenotes } from './cenotes';
-import type { Terreno } from './terreno';
+import type { Entorno, Terreno } from './terreno';
 
 type Ficha = {
   /** Cuánto pesa el tipo de proyecto por sí solo: 0, 1 o 2 puntos. */
@@ -172,6 +172,7 @@ export function nivelDeImpacto(a: {
   superficieM2?: number | null;
   terreno?: Terreno | null;
   cenotes?: Cenotes | null;
+  entorno?: Entorno | null;
 }): { nivel: Nivel; puntos: number; razones: string[] } {
   const ficha = fichaDe(a.tipoProyecto);
   let puntos = ficha.peso;
@@ -209,13 +210,39 @@ export function nivelDeImpacto(a: {
         'El satélite ve manglar o humedal en el terreno, zonas protegidas por ley.',
       );
     }
+  } else if (a.entorno) {
+    // Proyecto federal: solo cuenta lo que la gaceta declara y lo que hay
+    // en la zona; el estimado de árboles es una suposición y no suma.
+    const e = a.entorno;
+    const d = e.desmonteDeclaradoHa ?? 0;
+    if (d >= 5) {
+      puntos += d >= 30 ? 2 : 1;
+      razones.push(
+        `La gaceta dice que se pide desmontar ${haTxt(d)} ha${e.vegetacion ? ` de ${e.vegetacion}` : ''}.`,
+      );
+    }
+    // Al menos 2 % de la zona: unos cuantos cuadros sueltos son ruido.
+    const sensible = e.clases
+      .filter((c) => c.clase === 'manglar' || c.clase === 'humedal')
+      .reduce((s, c) => s + c.hectareas, 0);
+    if (sensible / e.hectareasMedidas >= 0.02) {
+      puntos += 1;
+      razones.push(
+        `El satélite ve manglar o humedal a menos de ${e.radioM / 1000} km del punto aproximado.`,
+      );
+    }
+    razones.push(
+      'El terreno exacto no se publica: el nivel toma el tipo, el tamaño y lo que dice la gaceta.',
+    );
   } else {
     razones.push(
       'No se pudo medir el terreno: el nivel solo toma en cuenta el tipo y el tamaño.',
     );
   }
 
-  const c = a.cenotes;
+  // Cenotes de una zona amplia (más de 1 km, proyectos federales) se
+  // muestran, pero no suben el nivel: el terreno puede estar lejos de ellos.
+  const c = a.cenotes && a.cenotes.radioM <= 1000 ? a.cenotes : null;
   if (c?.dentro) {
     puntos += 2;
     razones.push(
@@ -292,10 +319,12 @@ export function datosParaImpacto(a: {
   superficieM2?: number | null;
   terreno?: Terreno | null;
   cenotes?: Cenotes | null;
+  entorno?: Entorno | null;
   textoOriginal?: string | null;
 }) {
   const t = a.terreno;
   const c = a.cenotes;
+  const e = a.entorno;
   const lineas = [
     `Tipo de proyecto: ${a.tipoProyecto ?? 'desconocido'}`,
     a.nombreProyecto && `Nombre: ${a.nombreProyecto}`,
@@ -306,11 +335,15 @@ export function datosParaImpacto(a: {
     t && `Árboles medidos dentro del terreno: ${haTxt(arboles(t))} ha`,
     t
       ? `Satélite, dentro del terreno: ${t.clases.map((c) => `${c.clase} ${haTxt(c.hectareas)} ha`).join(', ')}`
-      : 'El terreno no se pudo medir con satélite.',
+      : e
+        ? `El terreno exacto no se publica. Satélite, en ${e.radioM / 1000} km alrededor del centro de ${e.lugar} (zona, no el terreno): ${e.clases.map((c) => `${c.clase} ${Math.round((c.hectareas / e.hectareasMedidas) * 100)} %`).join(', ')}`
+        : 'El terreno no se pudo medir con satélite.',
+    e?.desmonteDeclaradoHa &&
+      `La gaceta declara cambio de uso de suelo forestal en ${haTxt(e.desmonteDeclaradoHa)} ha${e.vegetacion ? ` de ${e.vegetacion}` : ''}`,
     t?.alrededor &&
       `Satélite, franja de ${t.alrededor.distanciaM} m alrededor: ${haTxt(arboles(t.alrededor))} ha de árboles`,
     c?.lista.length &&
-      `Cenotes conocidos dentro del terreno o a menos de ${c.radioM} m: ${c.lista
+      `Cenotes conocidos ${c.desdePunto ? `a menos de ${c.radioM} m del punto aproximado` : `dentro del terreno o a menos de ${c.radioM} m`}: ${c.lista
         .slice(0, 8)
         .map((x) =>
           x.distanciaM
