@@ -10,14 +10,29 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre arma la ruta de su worker en tiempo de ejecución y Vite no la ve:
 // se importa como URL para que el build lo copie.
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { generateClient } from 'aws-amplify/data';
+import type { Schema } from '../amplify/data/resource';
+import { poligonoEnLatLng } from '../amplify/shared/coordenadas';
 import type { Urgencia } from './plazo';
+import { albarrada, arboles, VACIO } from './terreno3d';
+import { leeJson } from './leeJson';
 
 export type Punto = {
   expediente: string;
   lat: number;
   lng: number;
   urgencia: Urgencia;
+  /** Hectáreas de árboles medidas en el terreno; 0 si no se pudo medir. */
+  ha: number;
 };
+
+/** El proyecto que se ve en 3D (solo en computadora). */
+export type Foco = Pick<
+  Schema['Aviso']['type'],
+  'expediente' | 'coordenadasUtm' | 'superficieM2' | 'lat' | 'lng'
+>;
+
+const client = generateClient<Schema>();
 
 setWorkerUrl(urlWorker);
 
@@ -25,7 +40,7 @@ setWorkerUrl(urlWorker);
 const COLOR: Record<Urgencia, string> = {
   holgado: '#0b6e78',
   pronto: '#8f5c00',
-  ultimo: '#9c2d17',
+  ultimo: '#a3361c',
   cerrado: '#69726c',
 };
 
@@ -35,14 +50,38 @@ const YUCATAN: [[number, number], [number, number]] = [
   [-87.5, 21.65],
 ];
 
+// Alturas de dibujo, en metros: el satélite mide dónde hay árboles, no qué tan
+// altos son. Exageradas para que se vean desde la vista oblicua.
+const ALTO_ARBOL = 18;
+const ALTO_MURO = 6;
+// Ancho del panel de la ficha sobre el mapa, más su margen.
+const PANEL = 448;
+// Con "reducir movimiento", los árboles desaparecen sin animación.
+const VERDE = '#4a7d36';
+const KANKAB = '#a3361c';
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 type Props = {
   region: string;
   llave: string;
   puntos: Punto[];
   onElegir: (expediente: string) => void;
+  /** Con foco, el mapa baja al terreno en 3D. */
+  foco?: Foco | null;
+  desmonte?: boolean;
+  /** Satélite con calles (computadora) o mapa claro y ligero (celular). */
+  satelite?: boolean;
 };
 
-export default function Mapa({ region, llave, puntos, onElegir }: Props) {
+export default function Mapa({
+  region,
+  llave,
+  puntos,
+  onElegir,
+  foco = null,
+  desmonte = false,
+  satelite = false,
+}: Props) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
   // Si falla antes de dibujarse por primera vez (sin red, worker, llave), el
@@ -51,15 +90,18 @@ export default function Mapa({ region, llave, puntos, onElegir }: Props) {
   const elegir = useRef(onElegir);
   // Los puntos más recientes, para pintarlos cuando el mapa termine de cargar.
   const ultimos = useRef(puntos);
+  const enfocado = useRef(foco);
+  const [listo, setListo] = useState(false);
   useEffect(() => {
     elegir.current = onElegir;
     ultimos.current = puntos;
+    enfocado.current = foco;
   });
 
   useEffect(() => {
     const m = new MapaGL({
       container: contenedor.current!,
-      style: `https://maps.geo.${region}.amazonaws.com/v2/styles/Monochrome/descriptor?key=${llave}&color-scheme=Light`,
+      style: `https://maps.geo.${region}.amazonaws.com/v2/styles/${satelite ? 'Hybrid' : 'Monochrome'}/descriptor?key=${llave}&color-scheme=Light`,
       bounds: YUCATAN,
       attributionControl: { compact: true },
     });
@@ -71,13 +113,57 @@ export default function Mapa({ region, llave, puntos, onElegir }: Props) {
     });
     m.addControl(new NavigationControl({ showCompass: false }));
     m.on('load', () => {
+      m.addSource('celdas', { type: 'geojson', data: VACIO });
+      m.addSource('albarrada', { type: 'geojson', data: VACIO });
+      // Escenario "si se desmonta": tierra roja donde hoy hay árboles.
+      m.addLayer({
+        id: 'desmonte',
+        type: 'fill',
+        source: 'celdas',
+        paint: {
+          'fill-color': KANKAB,
+          'fill-opacity': 0,
+          'fill-opacity-transition': { duration: quieto ? 0 : 700 },
+        },
+      });
+      m.addLayer({
+        id: 'arboles',
+        type: 'fill-extrusion',
+        source: 'celdas',
+        paint: {
+          'fill-extrusion-color': VERDE,
+          'fill-extrusion-color-transition': { duration: quieto ? 0 : 900 },
+          'fill-extrusion-height': ALTO_ARBOL,
+          'fill-extrusion-height-transition': { duration: quieto ? 0 : 900 },
+          'fill-extrusion-opacity': 0.95,
+        },
+      });
+      m.addLayer({
+        id: 'albarrada',
+        type: 'fill-extrusion',
+        source: 'albarrada',
+        paint: {
+          'fill-extrusion-color': '#dcdbd2',
+          'fill-extrusion-height': ALTO_MURO,
+          'fill-extrusion-opacity': 1,
+        },
+      });
       m.addSource('avisos', { type: 'geojson', data: geojson([]) });
       m.addLayer({
         id: 'avisos',
         type: 'circle',
         source: 'avisos',
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 8, 13, 14],
+          // Más grande cuantos más árboles se midieron en su terreno.
+          'circle-radius': [
+            'interpolate',
+            ['linear'],
+            ['sqrt', ['get', 'ha']],
+            0,
+            8,
+            14,
+            20,
+          ],
           'circle-color': ['get', 'color'],
           'circle-stroke-color': '#ffffff',
           'circle-stroke-width': 2.5,
@@ -94,18 +180,87 @@ export default function Mapa({ region, llave, puntos, onElegir }: Props) {
       );
       m.on('mouseleave', 'avisos', () => (m.getCanvas().style.cursor = ''));
       mapa.current = m;
-      pinta(m, ultimos.current, false);
+      if (!enfocado.current) pinta(m, ultimos.current, false);
+      setListo(true);
     });
     return () => {
       m.remove();
       mapa.current = null;
+      setListo(false);
     };
     // El mapa se crea una vez; los puntos se actualizan en el efecto de abajo.
-  }, [region, llave]);
+  }, [region, llave, satelite]);
 
   useEffect(() => {
-    if (mapa.current) pinta(mapa.current, puntos, true);
+    if (mapa.current && !enfocado.current) pinta(mapa.current, puntos, true);
   }, [puntos]);
+
+  // Al elegir un proyecto, la cámara baja a su terreno: la albarrada en la
+  // orilla y los árboles de pie. Al cerrarlo, regresa a todos los puntos.
+  const exp = foco?.expediente;
+  useEffect(() => {
+    const m = mapa.current;
+    if (!listo || !m) return;
+    const f = enfocado.current;
+    const fuente = (id: string) => m.getSource(id) as GeoJSONSource;
+    fuente('celdas').setData(VACIO);
+    m.setFilter(
+      'avisos',
+      f ? ['!=', ['get', 'expediente'], f.expediente] : null,
+    );
+    if (!f) {
+      fuente('albarrada').setData(VACIO);
+      pinta(m, ultimos.current, true);
+      return;
+    }
+    const anillo = poligonoEnLatLng(leeJson(f.coordenadasUtm), f.superficieM2);
+    fuente('albarrada').setData(albarrada(anillo));
+    const caja = new LngLatBounds();
+    if (anillo) for (const p of anillo) caja.extend(p);
+    else if (f.lat != null && f.lng != null)
+      caja.extend([f.lng, f.lat]).extend([f.lng + 0.006, f.lat + 0.006]);
+    if (!caja.isEmpty()) {
+      const camara = m.cameraForBounds(caja, {
+        padding: { top: 80, bottom: 80, left: 60, right: PANEL + 60 },
+        bearing: -20,
+        pitch: 55,
+        maxZoom: 17,
+      });
+      if (camara) m.flyTo({ ...camara, pitch: 55, duration: 2200 });
+    }
+    // Las celdas pesan decenas de KB: se piden solo al abrir el proyecto.
+    let vigente = true;
+    client.models.Aviso.get(
+      { expediente: f.expediente },
+      { selectionSet: ['expediente', 'terrenoCeldas'] },
+    )
+      .then(({ data }) => {
+        if (vigente && anillo)
+          fuente('celdas').setData(arboles(leeJson(data?.terrenoCeldas)));
+      })
+      .catch((e) => console.error('Celdas del terreno:', e));
+    return () => {
+      vigente = false;
+    };
+  }, [listo, exp]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!listo || !m) return;
+    m.setPaintProperty(
+      'arboles',
+      'fill-extrusion-height',
+      desmonte ? 0 : ALTO_ARBOL,
+    );
+    // Los árboles bajan y se vuelven tierra roja; la capa de abajo llena los
+    // huecos entre cuadros para que no quede un tejido verde y rojo.
+    m.setPaintProperty(
+      'arboles',
+      'fill-extrusion-color',
+      desmonte ? KANKAB : VERDE,
+    );
+    m.setPaintProperty('desmonte', 'fill-opacity', desmonte ? 0.9 : 0);
+  }, [listo, desmonte, exp]);
 
   return (
     <div className="mapa-marco">
@@ -135,7 +290,13 @@ function pinta(m: MapaGL, puntos: Punto[], animar: boolean) {
   for (const p of puntos) caja.extend([p.lng, p.lat]);
   // Al filtrar, el mapa vuela al municipio en vez de saltar. MapLibre omite la
   // animación por su cuenta si el teléfono pide reducir movimiento.
-  m.fitBounds(caja, { padding: 48, maxZoom: 12, duration: animar ? 700 : 0 });
+  m.fitBounds(caja, {
+    padding: 48,
+    maxZoom: 12,
+    pitch: 0,
+    bearing: 0,
+    duration: animar ? 900 : 0,
+  });
 }
 
 function geojson(puntos: Punto[]): Parameters<GeoJSONSource['setData']>[0] {
@@ -150,7 +311,11 @@ function geojson(puntos: Punto[]): Parameters<GeoJSONSource['setData']>[0] {
       .map((p) => ({
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
-        properties: { expediente: p.expediente, color: COLOR[p.urgencia] },
+        properties: {
+          expediente: p.expediente,
+          color: COLOR[p.urgencia],
+          ha: p.ha,
+        },
       })),
   };
 }

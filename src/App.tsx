@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../amplify/data/resource';
@@ -17,6 +18,8 @@ import {
   urgencia,
   type Urgencia,
 } from './plazo';
+import { leeJson } from './leeJson';
+import type { Terreno as Medicion } from '../amplify/shared/terreno';
 
 const Mapa = lazy(() =>
   import('./Mapa').catch(() => ({
@@ -32,6 +35,50 @@ const Mapa = lazy(() =>
 const Terreno = lazy(() => import('./Terreno'));
 const client = generateClient<Schema>();
 const NINGUNO: never[] = [];
+
+// Todo menos el texto del aviso y las celdas de árboles, que pesan y la lista
+// no usa: las celdas las pide el mapa al abrir un proyecto.
+const CAMPOS = [
+  'expediente',
+  'tipoProyecto',
+  'nombreProyecto',
+  'descripcion',
+  'promovente',
+  'municipio',
+  'localidad',
+  'tablajes',
+  'superficieM2',
+  'coordenadasUtm',
+  'lat',
+  'lng',
+  'terreno',
+  'fechaPublicacion',
+  'fechaLimite',
+  'fechaLimiteAproximada',
+  'diasPlazo',
+  'pdfUrl',
+  'pagina',
+  'estado',
+  'confianza',
+  'createdAt',
+  'updatedAt',
+] as const;
+
+// En computadora: mapa satelital a todo lo alto, ficha como panel encima y el
+// terreno en 3D. En celular: mapa claro, ficha como hoja e imagen fija.
+const ANCHA = '(min-width: 1000px)';
+const escuchaAncho = (avisar: () => void) => {
+  const q = matchMedia(ANCHA);
+  q.addEventListener('change', avisar);
+  return () => q.removeEventListener('change', avisar);
+};
+const useEscritorio = () =>
+  useSyncExternalStore(escuchaAncho, () => matchMedia(ANCHA).matches);
+
+/** Hectáreas de árboles medidas en el terreno; 0 si no se midió. */
+const haArboles = (a: AvisoBD) =>
+  leeJson<Medicion>(a.terreno)?.clases?.find((c) => c.clase === 'arboles')
+    ?.hectareas ?? 0;
 
 type AvisoBD = Schema['Aviso']['type'];
 type Aviso = AvisoBD & { dias: number; urgencia: Urgencia };
@@ -104,14 +151,17 @@ export default function App() {
     try {
       // ponytail: una sola página de hasta 1000 avisos; son ~20 al año.
       // Paginar con nextToken cuando pase de unos cientos.
-      const { data, errors } = await client.models.Aviso.list({ limit: 1000 });
+      const { data: lista, errors } = await client.models.Aviso.list({
+        limit: 1000,
+        selectionSet: CAMPOS,
+      });
       if (errors?.length) throw new Error(errors[0].message);
+      const data = lista as unknown as AvisoBD[];
       setCarga({ estado: 'listo', avisos: conPlazo(data) });
       try {
-        const ligeros = data.map((a) => ({ ...a, textoOriginal: null }));
         localStorage.setItem(
           CACHE,
-          JSON.stringify({ guardadoEl: hoyEnMerida(), avisos: ligeros }),
+          JSON.stringify({ guardadoEl: hoyEnMerida(), avisos: data }),
         );
       } catch {
         // Sin espacio o en modo privado: la app sigue, solo sin copia.
@@ -177,6 +227,7 @@ export default function App() {
                 lat: a.lat,
                 lng: a.lng,
                 urgencia: a.urgencia,
+                ha: haArboles(a),
               },
             ]
           : [],
@@ -211,6 +262,16 @@ export default function App() {
   }, []);
 
   const avisoAbierto = avisos.find((a) => a.expediente === abierto);
+  const escritorio = useEscritorio();
+  const [desmonte, setDesmonte] = useState(false);
+  // Cada proyecto se abre mostrando el terreno de hoy.
+  const [ultimoAbierto, setUltimoAbierto] = useState(abierto);
+  if (abierto !== ultimoAbierto) {
+    setUltimoAbierto(abierto);
+    setDesmonte(false);
+  }
+  const medidos = avisos.filter((a) => haArboles(a) > 0);
+  const haTotal = medidos.reduce((s, a) => s + haArboles(a), 0);
 
   return (
     <div className="app">
@@ -234,6 +295,9 @@ export default function App() {
               llave={mapa.llave}
               puntos={puntos}
               onElegir={abrir}
+              satelite={escritorio}
+              foco={escritorio ? avisoAbierto : null}
+              desmonte={desmonte}
             />
           </Suspense>
         ) : (
@@ -241,12 +305,27 @@ export default function App() {
             El mapa no está disponible. La lista sí.
           </div>
         )}
-        <ul className="leyenda" aria-label="Colores del mapa">
+        <ul
+          className="leyenda"
+          aria-label="Colores del mapa"
+          hidden={escritorio && !!avisoAbierto}
+        >
           <li data-urgencia="holgado">Quedan 3 o más</li>
           <li data-urgencia="pronto">Quedan 2</li>
           <li data-urgencia="ultimo">Último día</li>
           <li data-urgencia="cerrado">Ya cerró</li>
+          <li className="leyenda-tamano">Más grande: más árboles medidos</li>
         </ul>
+        {escritorio && !avisoAbierto && medidos.length > 0 && (
+          <p className="resumen">
+            <strong>
+              {haTotal.toLocaleString('es-MX', { maximumFractionDigits: 0 })}{' '}
+              hectáreas de árboles
+            </strong>{' '}
+            hay hoy en los terrenos de {medidos.length} proyectos, según el
+            satélite. Elige uno para verlo en 3D.
+          </p>
+        )}
       </div>
 
       <main className="lista">
@@ -328,6 +407,9 @@ export default function App() {
         avisos={avisos}
         onAbrir={abrir}
         onCerrar={cerrar}
+        escritorio={escritorio}
+        desmonte={desmonte}
+        onDesmonte={setDesmonte}
       />
     </div>
   );
@@ -366,6 +448,7 @@ function Lista({
               <strong>{titulo(a)}</strong>
               <span>{lugar(a)}</span>
               <span className="tenue">{resumenPlazo(a)}</span>
+              {a.urgencia !== 'cerrado' && <Cinta aviso={a} />}
             </span>
           </button>
         </li>
@@ -374,16 +457,34 @@ function Lista({
   );
 }
 
+/** Los días hábiles del plazo como una cinta: los que quedan, en color. */
+function Cinta({ aviso }: { aviso: Aviso }) {
+  const total = Math.max(aviso.diasPlazo ?? 5, aviso.dias);
+  return (
+    <span className="cinta" aria-hidden="true">
+      {Array.from({ length: total }, (_, i) => (
+        <i key={i} data-queda={i >= total - aviso.dias} />
+      ))}
+    </span>
+  );
+}
+
 function Ficha({
   aviso,
   avisos,
   onAbrir,
   onCerrar,
+  escritorio,
+  desmonte,
+  onDesmonte,
 }: {
   aviso: Aviso | undefined;
   avisos: Aviso[];
   onAbrir: (exp: string) => void;
   onCerrar: () => void;
+  escritorio: boolean;
+  desmonte: boolean;
+  onDesmonte: (si: boolean) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Al cerrar, `aviso` pasa a undefined de inmediato, pero la ficha tarda
@@ -393,11 +494,24 @@ function Ficha({
   const a = aviso ?? mostrado;
   useEffect(() => {
     const d = ref.current!;
-    if (aviso && !d.open) d.showModal();
+    // En computadora es un panel sobre el mapa, sin tapar lo demás: así se
+    // puede mover el mapa en 3D o elegir otro proyecto de la lista.
+    if (aviso && !d.open) {
+      if (escritorio) d.show();
+      else d.showModal();
+    }
     if (!aviso && d.open) d.close();
     // Al pasar a otro proyecto desde "Otros proyectos cerca", empieza arriba.
     d.scrollTop = 0;
-  }, [aviso]);
+  }, [aviso, escritorio]);
+
+  // Un panel no modal no se cierra solo con Escape.
+  useEffect(() => {
+    if (!aviso || !escritorio) return;
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && onCerrar();
+    addEventListener('keydown', tecla);
+    return () => removeEventListener('keydown', tecla);
+  }, [aviso, escritorio, onCerrar]);
 
   return (
     <dialog
@@ -428,6 +542,7 @@ function Ficha({
                 aviso={a}
                 mapa={mapa}
                 descripcionLugar={lugar(a)}
+                vista3d={escritorio ? { desmonte, onDesmonte } : undefined}
               />
             </Suspense>
           )}

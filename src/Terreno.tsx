@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Schema } from '../amplify/data/resource';
 import type { Terreno as Medicion } from '../amplify/shared/terreno';
 import { poligonoEnLatLng, type Vertice } from '../amplify/shared/coordenadas';
+import { leeJson } from './leeJson';
 
 type Llave = { region: string; llave: string };
 
@@ -17,16 +18,31 @@ export default function Terreno({
   aviso,
   mapa,
   descripcionLugar,
+  vista3d,
 }: {
   aviso: Schema['Aviso']['type'];
   mapa: Llave;
   descripcionLugar: string;
+  /**
+   * En computadora el terreno ya se ve en 3D en el mapa grande: aquí van solo
+   * las hectáreas y el escenario "si se desmonta", sin la imagen fija.
+   */
+  vista3d?: { desmonte: boolean; onDesmonte: (si: boolean) => void };
 }) {
   const [fallo, setFallo] = useState(false);
   const anillo = poligonoEnLatLng(
-    leeVertices(aviso.coordenadasUtm),
+    leeJson<Vertice[]>(aviso.coordenadasUtm),
     aviso.superficieM2,
   );
+  if (vista3d)
+    return anillo ? (
+      <Cobertura crudo={aviso.terreno} vista3d={vista3d} />
+    ) : (
+      <p className="terreno-aviso">
+        Las coordenadas del aviso no se leyeron bien: el mapa muestra la zona
+        aproximada y no se puede medir el terreno.
+      </p>
+    );
   const orilla = anillo && conOrilla(anillo);
   const parametros =
     orilla ??
@@ -96,13 +112,14 @@ const ha = (n: number) =>
  * Lo que el satélite ve hoy dentro del terreno. El dato principal son los
  * árboles, porque es lo que se desmonta; si no hay, la cobertura más grande.
  */
-function Cobertura({ crudo }: { crudo: unknown }) {
-  let t: Medicion | null = null;
-  try {
-    t = typeof crudo === 'string' ? JSON.parse(crudo) : (crudo as Medicion);
-  } catch {
-    return null;
-  }
+function Cobertura({
+  crudo,
+  vista3d,
+}: {
+  crudo: unknown;
+  vista3d?: { desmonte: boolean; onDesmonte: (si: boolean) => void };
+}) {
+  const t = leeJson<Medicion>(crudo);
   if (!t?.clases?.length) return null;
   const arboles = t.clases.find((c) => c.clase === 'arboles');
   const principal = arboles ?? t.clases[0];
@@ -126,6 +143,31 @@ function Cobertura({ crudo }: { crudo: unknown }) {
           .
         </p>
       )}
+      {vista3d && arboles && (
+        <div className="escenario">
+          <div className="conmutador" role="group" aria-label="Qué mostrar">
+            <button
+              type="button"
+              aria-pressed={!vista3d.desmonte}
+              onClick={() => vista3d.onDesmonte(false)}
+            >
+              Hoy
+            </button>
+            <button
+              type="button"
+              aria-pressed={vista3d.desmonte}
+              onClick={() => vista3d.onDesmonte(true)}
+            >
+              Si se desmonta
+            </button>
+          </div>
+          <p aria-live="polite">
+            {vista3d.desmonte
+              ? `Escenario, no una predicción: así quedaría el terreno sin sus ${ha(arboles.hectareas)} ha de árboles. El aviso no dice cuánto se desmontaría; eso viene en la Manifestación de Impacto Ambiental.`
+              : 'En el mapa, cada cuadro verde es un cuadro de 10 m donde el satélite ve árboles. La altura está exagerada para que se vea.'}
+          </p>
+        </div>
+      )}
       <p className="cobertura-fuente">
         Medido con imágenes de satélite ({t.fuente.nombre} {t.fuente.anio},
         cuadros de {t.fuente.resolucionM} m). «Árboles» incluye monte que volvió
@@ -144,14 +186,6 @@ const AMARILLO = {
   'outline-color': '#1d3529',
   'outline-width': '1px',
 };
-
-function leeVertices(crudo: unknown): Vertice[] | null {
-  try {
-    return typeof crudo === 'string' ? JSON.parse(crudo) : (crudo as Vertice[]);
-  } catch {
-    return null;
-  }
-}
 
 const redondea = ([x, y]: [number, number]) => [
   Number(x.toFixed(5)),

@@ -1,17 +1,17 @@
 /*
- * Paleta tomada del paisaje de Yucatán:
- * sascab (piedra caliza), monte, cenote, henequén y kankab (tierra roja).
+ * Mundo "albarrada": la interfaz es piedra caliza (sascab) y monte; el color
+ * se reserva al plazo (cenote, henequén, kankab) y al terreno elegido.
  * Los cuatro colores de urgencia se repiten en Mapa.tsx.
  */
 :root {
-  --sascab: #eef1ea;
+  --sascab: #e4e6e1;
   --papel: #ffffff;
-  --monte: #1d3529;
-  --tenue: #4d5f55;
-  --linea: #cfd8cf;
+  --monte: #17321f;
+  --tenue: #4a5a50;
+  --linea: #c9ccc5;
   --cenote: #0b6e78;
   --henequen: #8f5c00;
-  --kankab: #9c2d17;
+  --kankab: #a3361c;
   --piedra: #69726c;
   --whatsapp: #136c3d;
   --u: var(--piedra);
@@ -53,6 +53,12 @@ h3 {
 
 a {
   color: var(--cenote);
+  text-underline-offset: 0.18em;
+}
+
+::selection {
+  color: #fff;
+  background: var(--monte);
 }
 
 :focus-visible {
@@ -84,18 +90,25 @@ a {
   padding: 1.5rem 1.25rem 2.5rem;
 }
 
-@media (min-width: 900px) {
+/* Computadora: riel de piedra a la izquierda con la lista; el mapa satelital
+   ocupa el resto, a todo lo alto. Mismo corte que ANCHA en App.tsx. */
+@media (min-width: 1000px) {
   .app {
-    grid-template-columns: minmax(0, 1.4fr) minmax(22rem, 1fr);
-    grid-template-areas: 'lienzo encabezado' 'lienzo lista' 'lienzo pie';
+    grid-template-columns: 25rem minmax(0, 1fr);
+    grid-template-areas: 'encabezado lienzo' 'lista lienzo' 'pie lienzo';
     grid-template-rows: auto 1fr auto;
+    background: var(--sascab);
+  }
+  .encabezado,
+  .lista,
+  .pie {
+    border-right: 1px solid var(--linea);
   }
   .lienzo {
     position: sticky;
     top: 0;
     height: 100vh;
     display: flex;
-    flex-direction: column;
   }
   .lienzo .mapa-marco {
     flex: 1;
@@ -104,10 +117,59 @@ a {
   .lienzo .mapa {
     flex: 1;
     height: auto;
+    background: #26331f;
+  }
+  .lienzo .leyenda[hidden] {
+    display: none;
+  }
+  .lienzo .leyenda {
+    position: absolute;
+    left: 1rem;
+    bottom: 2.5rem;
+    flex-direction: column;
+    padding: 0.75rem 1rem;
+    border: 0;
+    border-radius: 0.75rem;
+    box-shadow: 0 6px 20px rgb(23 50 31 / 0.3);
   }
   .encabezado {
-    padding-top: 2.5rem;
+    padding-top: 1.75rem;
   }
+  h1 {
+    font-size: 1.6rem;
+  }
+}
+
+.lienzo {
+  position: relative;
+}
+
+.leyenda-tamano::before {
+  width: 1.1em !important;
+  height: 1.1em !important;
+  background: transparent !important;
+  border: 2px solid var(--monte);
+}
+
+/* Sin proyecto elegido: cuánto monte hay en juego, y cómo verlo. */
+.resumen {
+  position: absolute;
+  top: 1rem;
+  right: 4rem;
+  max-width: 22rem;
+  margin: 0;
+  padding: 1rem 1.1rem;
+  font-size: 1.0625rem;
+  background: var(--sascab);
+  border-radius: 0.75rem;
+  box-shadow: 0 6px 20px rgb(23 50 31 / 0.3);
+}
+
+.resumen strong {
+  display: block;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
 .marca {
@@ -343,6 +405,89 @@ input[type='search'] {
     border-radius: 1rem;
     --fuera: translateY(1.5rem);
   }
+}
+
+/* En computadora la ficha es un panel fijo sobre el mapa, a la derecha. */
+@media (min-width: 1000px) {
+  .ficha {
+    position: fixed;
+    inset: 1rem 1rem 1rem auto;
+    z-index: 5;
+    width: 26rem;
+    max-height: none;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--sascab);
+    box-shadow: 0 12px 36px rgb(23 50 31 / 0.4);
+    --fuera: translateX(2rem);
+  }
+  .ficha .cerrar {
+    background: var(--papel);
+  }
+  .ficha .advertencia {
+    background: var(--papel);
+  }
+  .ficha .cercanos button {
+    background: var(--papel);
+  }
+}
+
+/* Los días hábiles del plazo como una cinta fija. */
+.cinta {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  margin-top: 0.4rem;
+}
+
+.cinta i {
+  height: 0.45rem;
+  border-radius: 2px;
+  background: var(--linea);
+}
+
+.cinta i[data-queda='true'] {
+  background: var(--u);
+}
+
+/* "Hoy" / "Si se desmonta" */
+.escenario {
+  margin: 0.75rem 0 0.5rem;
+}
+
+.conmutador {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  background: color-mix(in srgb, var(--monte) 12%, var(--sascab));
+  border-radius: 0.6rem;
+}
+
+.conmutador button {
+  min-height: 2.75rem;
+  font: inherit;
+  font-weight: 700;
+  color: var(--monte);
+  background: transparent;
+  border: 0;
+  border-radius: 0.45rem;
+  cursor: pointer;
+}
+
+.conmutador button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--monte);
+}
+
+.conmutador button:last-child[aria-pressed='true'] {
+  background: var(--kankab);
+}
+
+.escenario p {
+  margin: 0.5rem 0 0;
+  font-size: 0.9375rem;
 }
 
 .cerrar {
