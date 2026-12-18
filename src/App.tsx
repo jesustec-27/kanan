@@ -284,7 +284,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="encabezado">
-        <p className="marca">Kanan</p>
+        <p className="marca">Kanan Lu'um</p>
         <h1>Proyectos en consulta pública ambiental en Yucatán</h1>
         <p className="entrada">
           Cuando el Estado publica un proyecto, hay 5 días hábiles para
@@ -450,7 +450,7 @@ export default function App() {
                 <p className="vacio">
                   {busqueda
                     ? `Ningún proyecto en consulta coincide con «${busqueda}».`
-                    : `Hoy no hay proyectos en consulta${municipio ? ` en ${municipio}` : ''}. Kanan revisa el Diario Oficial cada mañana a las 7.`}
+                    : `Hoy no hay proyectos en consulta${municipio ? ` en ${municipio}` : ''}. Kanan Lu'um revisa el Diario Oficial cada mañana a las 7.`}
                 </p>
               )}
             </section>
@@ -474,9 +474,9 @@ export default function App() {
       </main>
 
       <footer className="pie">
-        Kanan lee el Diario Oficial del Gobierno del Estado de Yucatán cada
-        mañana y extrae los avisos de la Secretaría de Desarrollo Sustentable.{' '}
-        <em>Kanan</em> significa «cuidar» en maya.
+        Kanan Lu'um lee el Diario Oficial del Gobierno del Estado de Yucatán
+        cada mañana y extrae los avisos de la Secretaría de Desarrollo
+        Sustentable. <em>Kanan Lu'um</em> significa «cuidar la tierra» en maya.
       </footer>
 
       <Ficha
@@ -889,19 +889,6 @@ function Huella({ medicion: t }: { medicion: Medicion | null | undefined }) {
         no dice cuánto se desmontará: eso viene en la Manifestación de Impacto
         Ambiental.
       </p>
-      <details>
-        <summary>Cómo se calcula</summary>
-        <p>
-          Kanan dibuja el terreno con las coordenadas del aviso y cuenta los
-          cuadros de 10 m donde el satélite ve árboles ({t.fuente.nombre}{' '}
-          {t.fuente.anio}). Luego hace lo mismo en una franja de {distancia} m
-          alrededor: hasta esa distancia, el monte que queda junto a un claro
-          pierde árboles grandes y humedad (efecto de borde; Laurance y colegas,
-          2002, el estudio más largo sobre fragmentos de selva). «Árboles»
-          incluye monte que volvió a crecer: el satélite no distingue selva
-          madura de vegetación joven.
-        </p>
-      </details>
     </section>
   );
 }
@@ -942,20 +929,11 @@ function Gravedad({
           <li key={r}>{r}</li>
         ))}
       </ul>
-      <details>
-        <summary>Cómo se calcula</summary>
-        <p>
-          El nivel no lo pone la IA: lo calcula Kanan con reglas fijas, iguales
-          para todos los proyectos. Suma puntos por el tipo de proyecto (hasta
-          2), el tamaño del terreno (1 desde 10 ha, 2 desde 50 ha), los árboles
-          en juego medidos por satélite (1 desde 5 ha, 2 desde 30 ha) y la
-          presencia de manglar o humedal (2). De 0 a 1 punto es bajo, de 2 a 3
-          medio, de 4 a 5 alto y desde 6 muy alto. Son criterios de Kanan, no
-          una norma oficial.
-          {imp &&
-            ' La explicación de arriba la redactó una IA con los datos del aviso; no es un dictamen.'}
+      {imp && (
+        <p className="widget-nota">
+          Explicación redactada con IA a partir del aviso; no es un dictamen.
         </p>
-      </details>
+      )}
     </section>
   );
 }
@@ -1143,6 +1121,6 @@ function ligaWhatsApp(a: Aviso) {
     a.urgencia === 'cerrado'
       ? `La consulta cerró el ${fechaLarga(a.fechaLimite)}.`
       : `Hay hasta el ${fechaLarga(a.fechaLimite)} para revisarlo en persona en la Secretaría de Desarrollo Sustentable (${SDS.direccion}).`;
-  const texto = `Proyecto en consulta pública ambiental en ${lugar(a)}: ${titulo(a)}. ${plazo}\n\nDetalles y aviso oficial: ${liga}`;
+  const texto = `Proyecto en consulta pública ambiental en ${lugar(a)}: ${titulo(a)}. ${plazo}\n\nDetalles y aviso oficial en Kanan Lu'um: ${liga}`;
   return `https://wa.me/?text=${encodeURIComponent(texto)}`;
 }

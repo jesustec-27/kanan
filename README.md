@@ -1,8 +1,8 @@
-# Kanan
+# Kanan Lu'um
 
-> _Kanan_ significa "cuidar" en maya.
+> _Kanan Lu'um_ significa "cuidar la tierra" en maya.
 
-**Kanan avisa a vecinos, ejidos y colectivos de Yucatán cuando un proyecto entra a
+**Kanan Lu'um avisa a vecinos, ejidos y colectivos de Yucatán cuando un proyecto entra a
 consulta pública de impacto ambiental, antes de que se venza el plazo.**
 
 Cuando alguien pide un permiso ambiental en Yucatán (un fraccionamiento, una granja, un
@@ -11,7 +11,7 @@ Oficial del Estado. Desde ese día corren **cinco días hábiles** para revisar 
 Manifestación de Impacto Ambiental, y solo **en persona**, en las oficinas del centro de
 Mérida. Casi nadie se entera a tiempo.
 
-Kanan lee el Diario Oficial cada mañana, extrae los avisos con IA, los pone en un mapa
+Kanan Lu'um lee el Diario Oficial cada mañana, extrae los avisos con IA, los pone en un mapa
 con cuenta regresiva y le escribe a quien sigue ese municipio.
 
 🔗 **App en línea:** <https://main.d1u13qwtnbl9gt.amplifyapp.com>
@@ -31,6 +31,23 @@ está en [`docs/arquitectura.md`](docs/arquitectura.md).
 
 Cada aviso guarda siempre la liga al PDF original y su número de página, y la interfaz
 muestra: _"Información extraída automáticamente; verifica en el documento oficial"._
+
+### Cómo se calculan las mediciones de la ficha
+
+- **Monte en juego.** Se dibuja el terreno con las coordenadas del aviso y se cuentan
+  los cuadros de 10 m donde el satélite ve árboles (ESA WorldCover 2021). Se hace lo
+  mismo en una franja de 100 m alrededor: hasta esa distancia, el monte junto a un claro
+  pierde árboles grandes y humedad (efecto de borde; Laurance et al. 2002, _Conservation
+  Biology_ 16: 605-618). «Árboles» incluye monte que volvió a crecer: el satélite no
+  distingue selva madura de vegetación joven. Es una estimación, no una predicción.
+- **Nivel de impacto** (bajo, medio, alto, muy alto). No lo pone la IA: reglas fijas en
+  [`amplify/shared/impacto.ts`](amplify/shared/impacto.ts). Suma puntos por el tipo de
+  proyecto (0 a 2), el tamaño (1 desde 10 ha, 2 desde 50 ha), los árboles en juego (1
+  desde 5 ha, 2 desde 30 ha) y la presencia de manglar o humedal (2). 0-1 es bajo, 2-3
+  medio, 4-5 alto y 6 o más muy alto. Son criterios del proyecto, no una norma oficial.
+- **Explicación y preguntas para la MIA.** Las redacta Amazon Bedrock (Nova Lite) con los
+  datos del aviso, lo medido y una lista de hechos por tipo de proyecto escrita a mano;
+  tiene prohibido inventar cifras o lugares. La ficha dice que es texto de IA.
 
 ## Cómo correrlo
 
