@@ -10,7 +10,7 @@
  * `poligonoEnLatLng`: medir un terreno mal leído daría números falsos.
  */
 import { fromUrl } from 'geotiff';
-import { poligonoEnLatLng, type Vertice } from './coordenadas';
+import { dentro, poligonoEnLatLng, type Vertice } from './coordenadas';
 
 export const FUENTE_TERRENO = {
   nombre: 'ESA WorldCover',
@@ -79,20 +79,6 @@ function urlMosaico(latSur: number, lngOeste: number) {
   const ns = `${latSur >= 0 ? 'N' : 'S'}${String(Math.abs(latSur)).padStart(2, '0')}`;
   const eo = `${lngOeste >= 0 ? 'E' : 'W'}${String(Math.abs(lngOeste)).padStart(3, '0')}`;
   return `https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_${ns}${eo}_Map.tif`;
-}
-
-function dentro(lng: number, lat: number, pol: [number, number][]) {
-  let d = false;
-  for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) {
-    const [xi, yi] = pol[i];
-    const [xj, yj] = pol[j];
-    if (
-      yi > lat !== yj > lat &&
-      lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
-    )
-      d = !d;
-  }
-  return d;
 }
 
 /**

@@ -10,6 +10,8 @@ import {
   type Vertice,
 } from '../../shared/diario-oficial';
 import type { Terreno } from '../../shared/terreno';
+import { cenotesCerca, type Cenotes } from '../../shared/cenotes';
+import { poligonoEnLatLng } from '../../shared/coordenadas';
 import { coberturaDelTerreno } from '../../shared/terreno';
 
 const { resourceConfig, libraryOptions } =
@@ -33,7 +35,16 @@ async function terrenoDe(
   expediente: string,
   vertices: Vertice[] | null | undefined,
   superficieM2: number | null | undefined,
+  centro?: { lat?: number | null; lng?: number | null },
 ) {
+  // Los cenotes no dependen del satélite, solo del polígono; sin polígono
+  // válido, desde el punto aproximado del aviso.
+  const pol =
+    poligonoEnLatLng(vertices, superficieM2) ??
+    (centro?.lat != null && centro.lng != null
+      ? [[centro.lng, centro.lat] as [number, number]]
+      : null);
+  const cenotes = pol ? JSON.stringify(cenotesCerca(pol)) : null;
   try {
     const r = await coberturaDelTerreno(vertices, superficieM2);
     console.log(
@@ -44,10 +55,11 @@ async function terrenoDe(
     return {
       terreno: r ? JSON.stringify(r.terreno) : null,
       terrenoCeldas: r ? JSON.stringify(r.celdas) : null,
+      cenotes,
     };
   } catch (e) {
     console.error(`  ${expediente}: WorldCover no respondió:`, e);
-    return { terreno: null, terrenoCeldas: null };
+    return { terreno: null, terrenoCeldas: null, cenotes };
   }
 }
 
@@ -57,12 +69,13 @@ async function terrenoDe(
  */
 async function impactoDe(
   aviso: Parameters<typeof explicaImpacto>[0] & { expediente: string },
-  terreno: string | null,
+  medido: { terreno: string | null; cenotes: string | null },
 ) {
   try {
     const impacto = await explicaImpacto({
       ...aviso,
-      terreno: terreno ? (JSON.parse(terreno) as Terreno) : null,
+      terreno: medido.terreno ? (JSON.parse(medido.terreno) as Terreno) : null,
+      cenotes: medido.cenotes ? (JSON.parse(medido.cenotes) as Cenotes) : null,
     });
     return JSON.stringify(impacto);
   } catch (e) {
@@ -110,6 +123,7 @@ export const handler: EventBridgeHandler<
       aviso.expediente,
       aviso.coordenadasUtm,
       aviso.superficieM2,
+      aviso,
     );
     const registro = {
       expediente: aviso.expediente,
@@ -130,7 +144,7 @@ export const handler: EventBridgeHandler<
       ...medido,
       impacto: await impactoDe(
         { ...aviso, expediente: aviso.expediente },
-        medido.terreno,
+        medido,
       ),
       fechaPublicacion: aviso.fechaPublicacion,
       fechaLimite: aviso.fechaLimite,
@@ -179,7 +193,7 @@ async function recalculaTerreno() {
       typeof a.coordenadasUtm === 'string'
         ? (JSON.parse(a.coordenadasUtm) as Vertice[])
         : null;
-    const medido = await terrenoDe(a.expediente, vertices, a.superficieM2);
+    const medido = await terrenoDe(a.expediente, vertices, a.superficieM2, a);
     const r = await client.models.Aviso.update({
       expediente: a.expediente,
       ...medido,
@@ -200,8 +214,11 @@ async function recalculaImpacto() {
   let explicados = 0;
   for (const a of data) {
     const impacto = await impactoDe(
-      { ...a, terreno: undefined },
-      typeof a.terreno === 'string' ? a.terreno : null,
+      { ...a, terreno: undefined, cenotes: undefined },
+      {
+        terreno: typeof a.terreno === 'string' ? a.terreno : null,
+        cenotes: typeof a.cenotes === 'string' ? a.cenotes : null,
+      },
     );
     if (!impacto) continue;
     const r = await client.models.Aviso.update({

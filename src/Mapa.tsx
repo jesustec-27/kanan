@@ -15,6 +15,7 @@ import type { Schema } from '../amplify/data/resource';
 import { poligonoEnLatLng } from '../amplify/shared/coordenadas';
 import type { Urgencia } from './plazo';
 import { albarrada, arboles, VACIO } from './terreno3d';
+import type { Cenotes } from '../amplify/shared/cenotes';
 import type { CeldasArboles } from '../amplify/shared/terreno';
 import { leeJson } from './leeJson';
 
@@ -30,7 +31,7 @@ export type Punto = {
 /** El proyecto que se ve en 3D (solo en computadora). */
 export type Foco = Pick<
   Schema['Aviso']['type'],
-  'expediente' | 'coordenadasUtm' | 'superficieM2' | 'lat' | 'lng'
+  'expediente' | 'coordenadasUtm' | 'superficieM2' | 'lat' | 'lng' | 'cenotes'
 >;
 
 const client = generateClient<Schema>();
@@ -59,6 +60,8 @@ const ALTO_MURO = 6;
 const VERDE = '#4a7d36';
 const KANKAB = '#b3401f';
 const AMBAR = '#e0a526';
+// Azul agua, distinto del verde azulado de «3 días o más» en los puntos.
+const CENOTE = '#1f9bd7';
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 type Props = {
@@ -176,6 +179,37 @@ export default function Mapa({
           'fill-extrusion-opacity': 1,
         },
       });
+      // Cenotes conocidos del terreno enfocado (amplify/shared/cenotes.ts).
+      m.addSource('cenotes', { type: 'geojson', data: VACIO });
+      m.addLayer({
+        id: 'cenotes',
+        type: 'circle',
+        source: 'cenotes',
+        paint: {
+          'circle-radius': 7,
+          'circle-color': CENOTE,
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2,
+          'circle-pitch-alignment': 'map',
+        },
+      });
+      m.addLayer({
+        id: 'cenotes-nombre',
+        type: 'symbol',
+        source: 'cenotes',
+        layout: {
+          'text-field': ['get', 'nombre'],
+          'text-size': 13,
+          'text-offset': [0, 1.2],
+          'text-anchor': 'top',
+          'text-optional': true,
+        },
+        paint: {
+          'text-color': '#ffffff',
+          'text-halo-color': CENOTE,
+          'text-halo-width': 1.5,
+        },
+      });
       m.addSource('avisos', { type: 'geojson', data: geojson([]) });
       m.addLayer({
         id: 'avisos',
@@ -233,6 +267,15 @@ export default function Mapa({
     const fuente = (id: string) => m.getSource(id) as GeoJSONSource;
     fuente('celdas').setData(VACIO);
     fuente('borde').setData(VACIO);
+    const cenotes = f ? (leeJson<Cenotes>(f.cenotes)?.lista ?? []) : [];
+    fuente('cenotes').setData({
+      type: 'FeatureCollection',
+      features: cenotes.map((c) => ({
+        type: 'Feature',
+        properties: { nombre: c.nombre },
+        geometry: { type: 'Point', coordinates: [c.lng, c.lat] },
+      })),
+    });
     m.setFilter(
       'avisos',
       f ? ['!=', ['get', 'expediente'], f.expediente] : null,
@@ -248,6 +291,8 @@ export default function Mapa({
     if (anillo) for (const p of anillo) caja.extend(p);
     else if (f.lat != null && f.lng != null)
       caja.extend([f.lng, f.lat]).extend([f.lng + 0.006, f.lat + 0.006]);
+    // Que se vean también los cenotes de alrededor.
+    for (const c of cenotes) caja.extend([c.lng, c.lat]);
     if (!caja.isEmpty()) {
       const camara = m.cameraForBounds(caja, {
         // Abajo queda el control "Hoy / Si se desmonta".

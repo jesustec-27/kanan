@@ -19,6 +19,7 @@
   --arbol: #3f7a35;
   --ambar: #e0a526;
   --whatsapp: #136c3d;
+  --agua: #1f9bd7;
   --radio: 1.5rem;
   --radio-chico: 1rem;
   --u: var(--piedra);
@@ -926,6 +927,15 @@ input[type='search']:hover {
   display: block;
   margin-top: 0.15rem;
   font-size: 0.875rem;
+}
+
+.cenotes-n {
+  color: #0d6f9e;
+}
+
+.punto-cenote {
+  border-radius: 50% !important;
+  background: var(--agua);
 }
 
 .chip-nivel {

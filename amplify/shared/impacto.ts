@@ -9,6 +9,7 @@
  *    preguntas para la MIA. Se le dan los hechos (FICHAS, escritas y revisadas
  *    a mano) para que adapte, no para que invente.
  */
+import type { Cenotes } from './cenotes';
 import type { Terreno } from './terreno';
 
 type Ficha = {
@@ -132,7 +133,8 @@ const arboles = (c?: { clases: { clase: string; hectareas: number }[] }) =>
 
 /**
  * Puntos: tipo (0-2) + tamaño (0-2) + árboles en juego (0-2) + manglar o
- * humedal (2). 0-1 bajo, 2-3 medio, 4-5 alto, 6 o más muy alto.
+ * humedal (2) + cenotes (2 si hay uno dentro, 1 si hay uno a menos de 1 km).
+ * 0-1 bajo, 2-3 medio, 4-5 alto, 6 o más muy alto.
  *
  * ponytail: umbrales elegidos por Kanan, no una norma oficial; la ficha lo
  * dice. Si un especialista los revisa, se cambian aquí y nada más.
@@ -141,6 +143,7 @@ export function nivelDeImpacto(a: {
   tipoProyecto?: string | null;
   superficieM2?: number | null;
   terreno?: Terreno | null;
+  cenotes?: Cenotes | null;
 }): { nivel: Nivel; puntos: number; razones: string[] } {
   const ficha = fichaDe(a.tipoProyecto);
   let puntos = ficha.peso;
@@ -181,6 +184,23 @@ export function nivelDeImpacto(a: {
   } else {
     razones.push(
       'No se pudo medir el terreno: el nivel solo toma en cuenta el tipo y el tamaño.',
+    );
+  }
+
+  const c = a.cenotes;
+  if (c?.dentro) {
+    puntos += 2;
+    razones.push(
+      c.dentro === 1
+        ? 'Hay un cenote conocido dentro del terreno.'
+        : `Hay ${c.dentro} cenotes conocidos dentro del terreno.`,
+    );
+  } else if (c?.cerca) {
+    puntos += 1;
+    razones.push(
+      c.cerca === 1
+        ? `Hay un cenote conocido a menos de ${c.radioM / 1000} km del terreno.`
+        : `Hay ${c.cerca} cenotes conocidos a menos de ${c.radioM / 1000} km del terreno.`,
     );
   }
 
@@ -227,7 +247,7 @@ Reglas estrictas:
 - Usa solo los datos y los HECHOS que recibes. No inventes cifras, distancias, cenotes, especies ni lugares que no estén en los datos.
 - Habla de lo que PUEDE pasar ("puede", "podría"), nunca afirmes que el proyecto causará un daño: eso lo decide la revisión de la MIA.
 - No digas que el proyecto ya tiene medidas, que es seguro o que el daño se puede evitar: no lo sabes, eso viene en la MIA.
-- No digas que hay cenotes, pozos o poblados "cercanos": no sabes dónde están. Habla del agua del subsuelo en general.
+- Solo menciona cenotes si vienen en los datos ("Cenotes conocidos…"), con su nombre y distancia tal como vienen. Si no vienen, no digas que hay ni que no hay cenotes. Nunca inventes pozos o poblados "cercanos".
 - De 4 a 6 preguntas. Cada una debe ser específica de ESTE proyecto: usa sus números (hectáreas, árboles) y su tipo. Nada genérico como "¿es bueno el proyecto?".
 - Si hay árboles medidos dentro del terreno, una pregunta debe decir esas hectáreas y pedir cuántas se van a desmontar y cuántas se conservan.
 - Si el texto del aviso da cantidades (casas, lotes, animales, locales), úsalas tal como vienen.
@@ -243,9 +263,11 @@ export function datosParaImpacto(a: {
   localidad?: string | null;
   superficieM2?: number | null;
   terreno?: Terreno | null;
+  cenotes?: Cenotes | null;
   textoOriginal?: string | null;
 }) {
   const t = a.terreno;
+  const c = a.cenotes;
   const lineas = [
     `Tipo de proyecto: ${a.tipoProyecto ?? 'desconocido'}`,
     a.nombreProyecto && `Nombre: ${a.nombreProyecto}`,
@@ -259,6 +281,15 @@ export function datosParaImpacto(a: {
       : 'El terreno no se pudo medir con satélite.',
     t?.alrededor &&
       `Satélite, franja de ${t.alrededor.distanciaM} m alrededor: ${haTxt(arboles(t.alrededor))} ha de árboles`,
+    c?.lista.length &&
+      `Cenotes conocidos dentro del terreno o a menos de ${c.radioM} m: ${c.lista
+        .slice(0, 8)
+        .map((x) =>
+          x.distanciaM
+            ? `${x.nombre} (a ${x.distanciaM} m)`
+            : `${x.nombre} (dentro)`,
+        )
+        .join(', ')}`,
     `HECHOS sobre este tipo de proyecto:\n- ${fichaDe(a.tipoProyecto).hechos.join('\n- ')}`,
     a.textoOriginal &&
       `Texto del aviso (OCR):\n${a.textoOriginal.slice(0, 4000)}`,

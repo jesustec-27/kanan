@@ -20,6 +20,7 @@ import {
 } from './plazo';
 import { leeJson } from './leeJson';
 import type { Terreno as Medicion } from '../amplify/shared/terreno';
+import type { Cenotes } from '../amplify/shared/cenotes';
 import {
   NIVELES,
   nivelDeImpacto,
@@ -58,6 +59,7 @@ const CAMPOS = [
   'lng',
   'terreno',
   'impacto',
+  'cenotes',
   'fechaPublicacion',
   'fechaLimite',
   'fechaLimiteAproximada',
@@ -778,6 +780,7 @@ function Ficha({
           </div>
 
           <Huella medicion={t} />
+          <CenotesCerca aviso={a} />
           {t && <Cobertura medicion={t} />}
           {a.urgencia !== 'cerrado' && <ComoOpinar aviso={a} />}
           <Preguntas aviso={a} />
@@ -893,7 +896,12 @@ function Huella({ medicion: t }: { medicion: Medicion | null | undefined }) {
   );
 }
 
-const nivel = (a: AvisoBD) => nivelDeImpacto({ ...a, terreno: medicion(a) });
+const nivel = (a: AvisoBD) =>
+  nivelDeImpacto({
+    ...a,
+    terreno: medicion(a),
+    cenotes: leeJson<Cenotes>(a.cenotes),
+  });
 
 /**
  * Qué tan grave podría ser: el nivel sale de reglas fijas (con sus razones a
@@ -907,7 +915,11 @@ function Gravedad({
   aviso: AvisoBD;
   medicion: Medicion | null | undefined;
 }) {
-  const n = nivelDeImpacto({ ...a, terreno: t });
+  const n = nivelDeImpacto({
+    ...a,
+    terreno: t,
+    cenotes: leeJson<Cenotes>(a.cenotes),
+  });
   const imp = leeJson<Impacto>(a.impacto);
   const paso = NIVELES.indexOf(n.nivel);
   return (
@@ -956,6 +968,57 @@ function Preguntas({ aviso: a }: { aviso: AvisoBD }) {
       <p className="widget-nota">
         Sugeridas por IA a partir del aviso. La MIA es el estudio que el
         promovente entrega; sus capítulos pueden llamarse un poco distinto.
+      </p>
+    </section>
+  );
+}
+
+const km = (m: number) =>
+  m < 1000
+    ? `${m} m`
+    : `${(m / 1000).toLocaleString('es-MX', { maximumFractionDigits: 1 })} km`;
+
+/**
+ * Cenotes conocidos dentro y alrededor. El atlas tiene una parte de los
+ * cenotes de Yucatán: nunca se dice que no hay, solo que no se conocen.
+ */
+function CenotesCerca({ aviso: a }: { aviso: AvisoBD }) {
+  const c = leeJson<Cenotes>(a.cenotes);
+  if (!c) return null;
+  const n = c.lista.length;
+  const donde = c.desdePunto
+    ? `a menos de ${km(c.radioM)} del punto aproximado del proyecto`
+    : `dentro del terreno o a menos de ${km(c.radioM)}`;
+  return (
+    <section className="widget" aria-labelledby="w-cenotes">
+      <h3 id="w-cenotes">Cenotes cerca</h3>
+      <p className="widget-n cenotes-n">
+        {n === 0 ? 'Ninguno conocido' : n === 1 ? '1 cenote' : `${n} cenotes`}
+      </p>
+      <p>
+        {n === 0
+          ? `No hay cenotes registrados ${donde}.`
+          : c.dentro
+            ? `${c.dentro === 1 ? 'Uno está' : `${c.dentro} están`} dentro del terreno.`
+            : `Conocidos ${donde}.`}
+        {n === 0 &&
+          c.masCercano &&
+          ` El más cercano es ${c.masCercano.nombre}, a ${km(c.masCercano.distanciaM)}.`}
+      </p>
+      {n > 0 && (
+        <ul className="clases">
+          {c.lista.slice(0, 6).map((x) => (
+            <li key={`${x.nombre}${x.lng}`}>
+              <i className="punto-cenote" />
+              {x.nombre}
+              <span>{x.distanciaM ? km(x.distanciaM) : 'dentro'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="widget-nota">
+        Según el {c.fuente.nombre} ({c.fuente.anio}), que registra 1,369 de los
+        miles de cenotes de Yucatán: puede haber más.
       </p>
     </section>
   );
