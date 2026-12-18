@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Map as MapaGL,
   LngLatBounds,
@@ -45,6 +45,9 @@ type Props = {
 export default function Mapa({ region, llave, puntos, onElegir }: Props) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<MapaGL | null>(null);
+  // Si falla antes de dibujarse por primera vez (sin red, worker, llave), el
+  // mapa quedaría como un rectángulo gris sin explicación: se dice qué pasó.
+  const [fallo, setFallo] = useState(false);
   const elegir = useRef(onElegir);
   // Los puntos más recientes, para pintarlos cuando el mapa termine de cargar.
   const ultimos = useRef(puntos);
@@ -60,7 +63,12 @@ export default function Mapa({ region, llave, puntos, onElegir }: Props) {
       bounds: YUCATAN,
       attributionControl: { compact: true },
     });
-    m.on('error', (e) => console.error('Mapa:', e.error?.message ?? e));
+    let dibujado = false;
+    m.once('idle', () => (dibujado = true));
+    m.on('error', (e) => {
+      console.error('Mapa:', e.error?.message ?? e);
+      if (!dibujado) setFallo(true);
+    });
     m.addControl(new NavigationControl({ showCompass: false }));
     m.on('load', () => {
       m.addSource('avisos', { type: 'geojson', data: geojson([]) });
@@ -100,12 +108,19 @@ export default function Mapa({ region, llave, puntos, onElegir }: Props) {
   }, [puntos]);
 
   return (
-    <div
-      ref={contenedor}
-      className="mapa"
-      role="region"
-      aria-label="Mapa de los proyectos. La misma información está en la lista."
-    />
+    <div className="mapa-marco">
+      <div
+        ref={contenedor}
+        className="mapa"
+        role="region"
+        aria-label="Mapa de los proyectos. La misma información está en la lista."
+      />
+      {fallo && (
+        <p className="mapa-aviso" role="status">
+          No se pudo cargar el mapa. La lista tiene la misma información.
+        </p>
+      )}
+    </div>
   );
 }
 

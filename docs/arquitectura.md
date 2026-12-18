@@ -222,3 +222,29 @@ de Pascua.
 - **Colores de urgencia** (contraste ≥4.5:1 sobre blanco): cenote `#0b6e78`
   (3 días o más), henequén `#8f5c00` (quedan 2), kankab `#9c2d17` (último
   día), piedra `#69726c` (cerró).
+
+## Revisión de diseño (2026-12-17)
+
+Revisión con el skill `impeccable` (26/40) y correcciones:
+
+- **"Atrás" cierra la ficha.** Abrir una ficha agrega una entrada al historial
+  (`pushState`) y `popstate` la cierra. Si la ficha se abrió desde una liga
+  compartida no hay a dónde regresar, así que cerrar solo limpia la URL.
+- **El mapa avisa cuando falla.** Un error antes del primer dibujo muestra "No
+  se pudo cargar el mapa. La lista tiene la misma información.", y si el código
+  del mapa no llega, la app no se cae.
+- **Copia en el teléfono.** La última lista se guarda en `localStorage`, sin
+  `textoOriginal`. Aparece al instante mientras llega la nueva (la primera
+  respuesta tarda 2-3 s) y sirve sin conexión, con la fecha en que se guardó.
+- **Nombres largos.** El aviso de Samahil pone entre comillas el título del
+  trámite ("Manifiesto de Impacto Ambiental por la Operación de una Granja
+  Avícola en el Municipio de Samahil"). Bedrock lo copió bien, así que no se
+  toca el prompt: si el nombre pasa de 45 caracteres o repite el tipo, el
+  título usa el tipo, y el nombre completo aparece en la ficha como "Nombre en
+  el aviso".
+- **Búsqueda** por nombre, expediente, empresa o lugar, sin acentos.
+- **La fuente se sirve desde el mismo dominio** (`@fontsource`, solo latín,
+  37 KB) en vez de Google Fonts.
+- Sin borde lateral de color en la lista: el color de urgencia va en el número,
+  que ahora dice "días". En avisos cerrados, el botón principal es el aviso
+  original.

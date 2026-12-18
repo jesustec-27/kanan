@@ -122,7 +122,7 @@ Meta: que una persona entre y entienda en 10 segundos qué está en consulta cer
 - [x] Botón "Compartir por WhatsApp" con mensaje listo para reenviar (`wa.me`). La liga abre directo la ficha (`?aviso=<expediente>`).
 - [x] Lista y filtro por municipio; diseño pensado primero para celular.
 - [x] Aviso visible: "Información extraída automáticamente; verifica en el documento oficial". Los avisos que nadie ha revisado lo dicen también.
-- [ ] Pasada de animación (skill `genjutsu`, modo `cast`) y revisión final de diseño (skill `impeccable`).
+- [x] Pasada de animación (skill `genjutsu`, modo `cast`) y revisión final de diseño (skill `impeccable`). **Hecho:** la ficha sube y baja como hoja y el mapa vuela al municipio. Se corrigieron todos los hallazgos de la revisión: el botón atrás, el mapa que fallaba en silencio, búsqueda, copia sin conexión y nombres largos (ver `docs/arquitectura.md`).
 
 ### Semana 3 · 4–10 ene · Alertas y pulido
 

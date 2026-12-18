@@ -10,9 +10,23 @@ import {
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../amplify/data/resource';
 import outputs from '../amplify_outputs.json';
-import { diasRestantes, fechaLarga, urgencia, type Urgencia } from './plazo';
+import {
+  diasRestantes,
+  fechaLarga,
+  hoyEnMerida,
+  urgencia,
+  type Urgencia,
+} from './plazo';
 
-const Mapa = lazy(() => import('./Mapa'));
+const Mapa = lazy(() =>
+  import('./Mapa').catch(() => ({
+    default: () => (
+      <div className="mapa mapa-vacio">
+        No se pudo cargar el mapa. La lista tiene la misma información.
+      </div>
+    ),
+  })),
+);
 const client = generateClient<Schema>();
 const NINGUNO: never[] = [];
 
@@ -33,11 +47,52 @@ const SDS = {
 type Carga =
   | { estado: 'cargando' }
   | { estado: 'error'; mensaje: string }
-  | { estado: 'listo'; avisos: Aviso[] };
+  // `guardadoEl`: los avisos vienen de la copia del teléfono, no del servidor.
+  // `sinActualizar`: se intentó traer la lista nueva y falló.
+  | {
+      estado: 'listo';
+      avisos: Aviso[];
+      guardadoEl?: string;
+      sinActualizar?: boolean;
+    };
+
+// La última lista que llegó del servidor se guarda en el teléfono: se muestra
+// al instante mientras llega la nueva (la primera respuesta tarda 2-3 s) y
+// sirve sin conexión. Sin `textoOriginal`, que pesa y la app no lo muestra.
+const CACHE = 'kanan-avisos-v1';
+type Guardado = { guardadoEl: string; avisos: AvisoBD[] };
+
+function leeGuardado(): Guardado | null {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+const conPlazo = (lista: AvisoBD[]): Aviso[] =>
+  lista
+    .map((a) => {
+      const dias = diasRestantes(a.fechaPublicacion, a.fechaLimite);
+      return { ...a, dias, urgencia: urgencia(dias) } as Aviso;
+    })
+    .sort((a, b) => (a.fechaLimite < b.fechaLimite ? 1 : -1));
+
+function cargaInicial(): Carga {
+  const g = leeGuardado();
+  return g
+    ? { estado: 'listo', avisos: conPlazo(g.avisos), guardadoEl: g.guardadoEl }
+    : { estado: 'cargando' };
+}
+
+/** Quita acentos y mayúsculas, para buscar "merida" y encontrar "Mérida". */
+const normal = (s: string) =>
+  s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export default function App() {
-  const [carga, setCarga] = useState<Carga>({ estado: 'cargando' });
+  const [carga, setCarga] = useState<Carga>(cargaInicial);
   const [municipio, setMunicipio] = useState('');
+  const [busqueda, setBusqueda] = useState('');
   const [abierto, setAbierto] = useState<string | null>(() =>
     new URLSearchParams(location.search).get('aviso'),
   );
@@ -48,21 +103,27 @@ export default function App() {
       // Paginar con nextToken cuando pase de unos cientos.
       const { data, errors } = await client.models.Aviso.list({ limit: 1000 });
       if (errors?.length) throw new Error(errors[0].message);
-      const avisos = data
-        .map((a) => {
-          const dias = diasRestantes(a.fechaPublicacion, a.fechaLimite);
-          return { ...a, dias, urgencia: urgencia(dias) } as Aviso;
-        })
-        .sort((a, b) => (a.fechaLimite < b.fechaLimite ? 1 : -1));
-      setCarga({ estado: 'listo', avisos });
+      setCarga({ estado: 'listo', avisos: conPlazo(data) });
+      try {
+        const ligeros = data.map((a) => ({ ...a, textoOriginal: null }));
+        localStorage.setItem(
+          CACHE,
+          JSON.stringify({ guardadoEl: hoyEnMerida(), avisos: ligeros }),
+        );
+      } catch {
+        // Sin espacio o en modo privado: la app sigue, solo sin copia.
+      }
     } catch (e) {
       console.error(e);
-      setCarga({
-        estado: 'error',
-        mensaje: navigator.onLine
-          ? 'No se pudieron cargar los avisos. Vuelve a intentar en un momento.'
-          : 'Sin conexión a internet. Conéctate y vuelve a intentar.',
-      });
+      const mensaje = navigator.onLine
+        ? 'No se pudieron cargar los avisos. Vuelve a intentar en un momento.'
+        : 'Sin conexión a internet. Conéctate y vuelve a intentar.';
+      // Con copia guardada se sigue mostrando, con su fecha; sin ella, el error.
+      setCarga((c) =>
+        c.estado === 'listo' && c.guardadoEl
+          ? { ...c, sinActualizar: true }
+          : { estado: 'error', mensaje },
+      );
     }
   }, []);
 
@@ -83,10 +144,24 @@ export default function App() {
       ),
     [avisos],
   );
-  const visibles = useMemo(
-    () => avisos.filter((a) => !municipio || a.municipio === municipio),
-    [avisos, municipio],
-  );
+  const visibles = useMemo(() => {
+    const q = normal(busqueda.trim());
+    return avisos.filter(
+      (a) =>
+        (!municipio || a.municipio === municipio) &&
+        (!q ||
+          normal(
+            [
+              a.nombreProyecto,
+              a.tipoProyecto,
+              a.expediente,
+              a.promovente,
+              a.localidad,
+              a.municipio,
+            ].join(' '),
+          ).includes(q)),
+    );
+  }, [avisos, municipio, busqueda]);
   const abiertos = visibles.filter((a) => a.urgencia !== 'cerrado');
   const cerrados = visibles.filter((a) => a.urgencia === 'cerrado');
   const puntos = useMemo(
@@ -106,12 +181,30 @@ export default function App() {
     [visibles],
   );
 
-  const abrir = useCallback((exp: string | null) => {
+  // Abrir una ficha agrega una entrada al historial, para que el botón
+  // "atrás" del teléfono la cierre en vez de sacar a la persona de Kanan.
+  const abrir = useCallback((exp: string) => {
     setAbierto(exp);
     const url = new URL(location.href);
-    if (exp) url.searchParams.set('aviso', exp);
-    else url.searchParams.delete('aviso');
+    url.searchParams.set('aviso', exp);
+    history.pushState({ ficha: true }, '', url);
+  }, []);
+
+  const cerrar = useCallback(() => {
+    // Abierta desde Kanan: se regresa en el historial y popstate la cierra.
+    // Abierta desde una liga compartida: no hay a dónde regresar, se limpia.
+    if (history.state?.ficha) return history.back();
+    setAbierto(null);
+    const url = new URL(location.href);
+    url.searchParams.delete('aviso');
     history.replaceState(null, '', url);
+  }, []);
+
+  useEffect(() => {
+    const alNavegar = () =>
+      setAbierto(new URLSearchParams(location.search).get('aviso'));
+    addEventListener('popstate', alNavegar);
+    return () => removeEventListener('popstate', alNavegar);
   }, []);
 
   const avisoAbierto = avisos.find((a) => a.expediente === abierto);
@@ -146,7 +239,7 @@ export default function App() {
           </div>
         )}
         <ul className="leyenda" aria-label="Colores del mapa">
-          <li data-urgencia="holgado">3 días o más</li>
+          <li data-urgencia="holgado">Quedan 3 o más</li>
           <li data-urgencia="pronto">Quedan 2</li>
           <li data-urgencia="ultimo">Último día</li>
           <li data-urgencia="cerrado">Ya cerró</li>
@@ -167,6 +260,24 @@ export default function App() {
         )}
         {carga.estado === 'listo' && (
           <>
+            {carga.guardadoEl && (
+              <p className="estado" role="status">
+                Mostrando los avisos guardados en este teléfono el{' '}
+                {fechaLarga(carga.guardadoEl)}.{' '}
+                {carga.sinActualizar
+                  ? 'No se pudieron traer avisos nuevos: revisa tu conexión.'
+                  : 'Buscando avisos nuevos…'}
+              </p>
+            )}
+            <label className="filtro">
+              Buscar
+              <input
+                type="search"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Nombre, expediente, empresa o lugar"
+              />
+            </label>
             <label className="filtro">
               Municipio
               <select
@@ -186,9 +297,9 @@ export default function App() {
                 <Lista avisos={abiertos} onAbrir={abrir} />
               ) : (
                 <p className="vacio">
-                  Hoy no hay proyectos en consulta
-                  {municipio && ` en ${municipio}`}. Kanan revisa el Diario
-                  Oficial cada mañana a las 7.
+                  {busqueda
+                    ? `Ningún proyecto en consulta coincide con «${busqueda}».`
+                    : `Hoy no hay proyectos en consulta${municipio ? ` en ${municipio}` : ''}. Kanan revisa el Diario Oficial cada mañana a las 7.`}
                 </p>
               )}
             </section>
@@ -209,7 +320,7 @@ export default function App() {
         <em>Kanan</em> significa «cuidar» en maya.
       </footer>
 
-      <Ficha aviso={avisoAbierto} onCerrar={() => abrir(null)} />
+      <Ficha aviso={avisoAbierto} onCerrar={cerrar} />
     </div>
   );
 }
@@ -232,7 +343,16 @@ function Lista({
             onClick={() => onAbrir(a.expediente)}
           >
             <span className="cuenta" aria-hidden="true">
-              {a.urgencia === 'cerrado' ? '–' : a.dias}
+              {a.urgencia === 'cerrado' ? (
+                <span className="cuenta-u">cerró</span>
+              ) : (
+                <>
+                  <span className="cuenta-n">{a.dias}</span>
+                  <span className="cuenta-u">
+                    {a.dias === 1 ? 'día' : 'días'}
+                  </span>
+                </>
+              )}
             </span>
             <span className="aviso-texto">
               <strong>{titulo(a)}</strong>
@@ -277,8 +397,14 @@ function Ficha({
           <button type="button" className="cerrar" onClick={onCerrar}>
             Cerrar
           </button>
-          <p className="ficha-tipo">{capital(a.tipoProyecto ?? 'Proyecto')}</p>
-          <h2 id="ficha-titulo">{a.nombreProyecto ?? titulo(a)}</h2>
+          {nombreCorto(a) && (
+            <p className="ficha-tipo">
+              {capital(a.tipoProyecto ?? 'Proyecto')}
+            </p>
+          )}
+          <h2 id="ficha-titulo">
+            {nombreCorto(a) ?? capital(a.tipoProyecto ?? 'Proyecto')}
+          </h2>
           <p className="ficha-lugar">{lugar(a)}</p>
 
           <div className="plazo" data-urgencia={a.urgencia}>
@@ -311,7 +437,14 @@ function Ficha({
               <p>
                 En persona, en la Secretaría de Desarrollo Sustentable:{' '}
                 {SDS.direccion}. Pide la Manifestación de Impacto Ambiental del
-                expediente <strong>{a.expediente}</strong>.
+                expediente <strong>{a.expediente}</strong>: el estudio que
+                explica qué daños podría causar el proyecto y cómo piensa
+                reducirlos.
+              </p>
+              <p>
+                Según el propio aviso, la consulta sirve para hacer
+                observaciones y proponer medidas adicionales para prevenir o
+                reducir los daños. Llévalas por escrito.
               </p>
               <p>
                 Antes de ir, confirma el horario al{' '}
@@ -324,6 +457,12 @@ function Ficha({
           )}
 
           <dl className="datos">
+            {a.nombreProyecto && !nombreCorto(a) && (
+              <>
+                <dt>Nombre en el aviso</dt>
+                <dd>{a.nombreProyecto}</dd>
+              </>
+            )}
             {a.promovente && (
               <>
                 <dt>Quién lo promueve</dt>
@@ -344,9 +483,11 @@ function Ficha({
 
           {a.descripcion && <p className="descripcion">{a.descripcion}</p>}
 
-          <div className="acciones">
+          {/* Una consulta cerrada ya no se puede revisar: lo útil es el aviso
+              original, y compartir pasa a segundo plano. */}
+          <div className="acciones" data-cerrado={a.urgencia === 'cerrado'}>
             <a
-              className="boton boton-whatsapp"
+              className={`boton ${a.urgencia === 'cerrado' ? 'boton-secundario' : 'boton-whatsapp'}`}
               href={ligaWhatsApp(a)}
               target="_blank"
               rel="noopener"
@@ -354,7 +495,7 @@ function Ficha({
               Compartir por WhatsApp
             </a>
             <a
-              className="boton boton-secundario"
+              className={`boton ${a.urgencia === 'cerrado' ? '' : 'boton-secundario'}`}
               href={`${a.pdfUrl}#page=${a.pagina}`}
               target="_blank"
               rel="noopener"
@@ -377,10 +518,24 @@ function Ficha({
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const titulo = (a: AvisoBD) =>
-  a.nombreProyecto
-    ? `${capital(a.tipoProyecto ?? 'Proyecto')} «${a.nombreProyecto}»`
-    : capital(a.tipoProyecto ?? 'Proyecto');
+/**
+ * El nombre entre comillas del aviso, solo si sirve como título. Algunos
+ * avisos ponen ahí el título del trámite ("Manifiesto de Impacto Ambiental por
+ * la Operación de una Granja Avícola en…"): largo y repite el tipo. Ese se
+ * muestra tal cual en la ficha, como "Nombre en el aviso", pero no de título.
+ */
+function nombreCorto(a: AvisoBD) {
+  const n = a.nombreProyecto?.trim();
+  if (!n || n.length > 45) return null;
+  if (a.tipoProyecto && normal(n).includes(normal(a.tipoProyecto))) return null;
+  return n;
+}
+
+const titulo = (a: AvisoBD) => {
+  const tipo = capital(a.tipoProyecto ?? 'Proyecto');
+  const n = nombreCorto(a);
+  return n ? `${tipo} «${n}»` : tipo;
+};
 
 const lugar = (a: AvisoBD) =>
   a.localidad ? `${a.localidad}, ${a.municipio}` : a.municipio;

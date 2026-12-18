@@ -97,6 +97,10 @@ a {
     display: flex;
     flex-direction: column;
   }
+  .lienzo .mapa-marco {
+    flex: 1;
+    display: flex;
+  }
   .lienzo .mapa {
     flex: 1;
     height: auto;
@@ -131,6 +135,20 @@ h1 {
   height: 45vh;
   min-height: 16rem;
   background: #dfe4dd;
+}
+
+.mapa-marco {
+  position: relative;
+}
+
+.mapa-aviso {
+  position: absolute;
+  inset: auto 1rem 1rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background: var(--papel);
+  border: 1px solid var(--linea);
+  border-radius: 0.4rem;
 }
 
 .mapa-vacio {
@@ -172,7 +190,8 @@ h1 {
   font-weight: 700;
 }
 
-select {
+select,
+input[type='search'] {
   font: inherit;
   min-height: 3rem;
   padding: 0 0.75rem;
@@ -208,22 +227,34 @@ select {
   cursor: pointer;
   background: var(--papel);
   border: 1px solid var(--linea);
-  border-left: 5px solid var(--u);
   border-radius: 0.4rem;
 }
 
-.aviso:hover {
-  border-color: var(--u);
+/* El color de urgencia vive en el número; el borde solo responde al ratón. */
+@media (hover: hover) and (pointer: fine) {
+  .aviso:hover {
+    border-color: var(--u);
+  }
 }
 
 /* El número de días es lo único grande de la lista. */
 .cuenta {
+  display: grid;
+  justify-items: center;
+  color: var(--u);
+  line-height: 1;
+}
+
+.cuenta-n {
   font-size: 2.4rem;
   font-weight: 800;
-  line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--u);
-  text-align: center;
+}
+
+.cuenta-u {
+  margin-top: 0.15rem;
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
 .aviso-texto {
@@ -417,6 +448,11 @@ select {
   display: grid;
   gap: 0.6rem;
   margin: 1.25rem 0 1rem;
+}
+
+/* En una consulta cerrada, el aviso original pasa primero. */
+.acciones[data-cerrado='true'] .boton:not(.boton-secundario) {
+  order: -1;
 }
 
 .advertencia {
