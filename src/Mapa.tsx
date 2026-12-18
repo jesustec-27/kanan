@@ -15,6 +15,7 @@ import type { Schema } from '../amplify/data/resource';
 import { poligonoEnLatLng } from '../amplify/shared/coordenadas';
 import type { Urgencia } from './plazo';
 import { albarrada, arboles, VACIO } from './terreno3d';
+import type { CeldasArboles } from '../amplify/shared/terreno';
 import { leeJson } from './leeJson';
 
 export type Punto = {
@@ -54,11 +55,10 @@ const YUCATAN: [[number, number], [number, number]] = [
 // altos son. Exageradas para que se vean desde la vista oblicua.
 const ALTO_ARBOL = 18;
 const ALTO_MURO = 6;
-// Ancho del panel de la ficha sobre el mapa, más su margen.
-const PANEL = 448;
 // Con "reducir movimiento", los árboles desaparecen sin animación.
 const VERDE = '#4a7d36';
-const KANKAB = '#a3361c';
+const KANKAB = '#b3401f';
+const AMBAR = '#e0a526';
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 type Props = {
@@ -113,8 +113,18 @@ export default function Mapa({
     });
     m.addControl(new NavigationControl({ showCompass: false }));
     m.on('load', () => {
+      // Con la vista inclinada se ve el horizonte: cielo claro en vez de vacío.
+      m.setSky({
+        'sky-color': '#bcd3e0',
+        'horizon-color': '#e8eef0',
+        'fog-color': '#e8eef0',
+        'sky-horizon-blend': 0.6,
+        'horizon-fog-blend': 0.6,
+        'fog-ground-blend': 0.85,
+      });
       m.addSource('celdas', { type: 'geojson', data: VACIO });
       m.addSource('albarrada', { type: 'geojson', data: VACIO });
+      m.addSource('borde', { type: 'geojson', data: VACIO });
       // Escenario "si se desmonta": tierra roja donde hoy hay árboles.
       m.addLayer({
         id: 'desmonte',
@@ -135,6 +145,19 @@ export default function Mapa({
           'fill-extrusion-color-transition': { duration: quieto ? 0 : 900 },
           'fill-extrusion-height': ALTO_ARBOL,
           'fill-extrusion-height-transition': { duration: quieto ? 0 : 900 },
+          'fill-extrusion-opacity': 0.95,
+        },
+      });
+      // Árboles de la franja de alrededor: de pie siempre; en el escenario se
+      // pintan de ámbar, porque resienten el desmonte de al lado.
+      m.addLayer({
+        id: 'borde',
+        type: 'fill-extrusion',
+        source: 'borde',
+        paint: {
+          'fill-extrusion-color': VERDE,
+          'fill-extrusion-color-transition': { duration: quieto ? 0 : 900 },
+          'fill-extrusion-height': ALTO_ARBOL,
           'fill-extrusion-opacity': 0.95,
         },
       });
@@ -204,6 +227,7 @@ export default function Mapa({
     const f = enfocado.current;
     const fuente = (id: string) => m.getSource(id) as GeoJSONSource;
     fuente('celdas').setData(VACIO);
+    fuente('borde').setData(VACIO);
     m.setFilter(
       'avisos',
       f ? ['!=', ['get', 'expediente'], f.expediente] : null,
@@ -221,7 +245,8 @@ export default function Mapa({
       caja.extend([f.lng, f.lat]).extend([f.lng + 0.006, f.lat + 0.006]);
     if (!caja.isEmpty()) {
       const camara = m.cameraForBounds(caja, {
-        padding: { top: 80, bottom: 80, left: 60, right: PANEL + 60 },
+        // Abajo queda el control "Hoy / Si se desmonta".
+        padding: { top: 60, bottom: 180, left: 60, right: 60 },
         bearing: -20,
         pitch: 55,
         maxZoom: 17,
@@ -235,8 +260,10 @@ export default function Mapa({
       { selectionSet: ['expediente', 'terrenoCeldas'] },
     )
       .then(({ data }) => {
-        if (vigente && anillo)
-          fuente('celdas').setData(arboles(leeJson(data?.terrenoCeldas)));
+        const c = leeJson<CeldasArboles>(data?.terrenoCeldas);
+        if (!vigente || !anillo || !c) return;
+        fuente('celdas').setData(arboles(c));
+        fuente('borde').setData(arboles({ ...c, corridas: c.borde ?? [] }));
       })
       .catch((e) => console.error('Celdas del terreno:', e));
     return () => {
@@ -260,6 +287,11 @@ export default function Mapa({
       desmonte ? KANKAB : VERDE,
     );
     m.setPaintProperty('desmonte', 'fill-opacity', desmonte ? 0.9 : 0);
+    m.setPaintProperty(
+      'borde',
+      'fill-extrusion-color',
+      desmonte ? AMBAR : VERDE,
+    );
   }, [listo, desmonte, exp]);
 
   return (
@@ -291,7 +323,10 @@ function pinta(m: MapaGL, puntos: Punto[], animar: boolean) {
   // Al filtrar, el mapa vuela al municipio en vez de saltar. MapLibre omite la
   // animación por su cuenta si el teléfono pide reducir movimiento.
   m.fitBounds(caja, {
-    padding: 48,
+    // Arriba a la izquierda va el resumen; abajo, la leyenda.
+    padding: matchMedia('(min-width: 1000px)').matches
+      ? { top: 170, bottom: 80, left: 60, right: 60 }
+      : 40,
     maxZoom: 12,
     pitch: 0,
     bearing: 0,

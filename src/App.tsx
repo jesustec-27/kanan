@@ -273,6 +273,8 @@ export default function App() {
   const medidos = avisos.filter((a) => haArboles(a) > 0);
   const haTotal = medidos.reduce((s, a) => s + haArboles(a), 0);
 
+  const conTerreno = avisoAbierto && medicion(avisoAbierto);
+
   return (
     <div className="app">
       <header className="encabezado">
@@ -280,8 +282,8 @@ export default function App() {
         <h1>Proyectos en consulta pública ambiental en Yucatán</h1>
         <p className="entrada">
           Cuando el Estado publica un proyecto, hay 5 días hábiles para
-          revisarlo en persona y opinar. Aquí ves cuáles son y cuánto tiempo
-          queda.
+          revisarlo en persona y opinar. Aquí ves cuáles son, cuánto tiempo
+          queda y qué monte hay en juego.
         </p>
       </header>
 
@@ -305,26 +307,75 @@ export default function App() {
             El mapa no está disponible. La lista sí.
           </div>
         )}
-        <ul
-          className="leyenda"
-          aria-label="Colores del mapa"
-          hidden={escritorio && !!avisoAbierto}
-        >
-          <li data-urgencia="holgado">Quedan 3 o más</li>
-          <li data-urgencia="pronto">Quedan 2</li>
-          <li data-urgencia="ultimo">Último día</li>
-          <li data-urgencia="cerrado">Ya cerró</li>
-          <li className="leyenda-tamano">Más grande: más árboles medidos</li>
-        </ul>
-        {escritorio && !avisoAbierto && medidos.length > 0 && (
-          <p className="resumen">
-            <strong>
-              {haTotal.toLocaleString('es-MX', { maximumFractionDigits: 0 })}{' '}
-              hectáreas de árboles
-            </strong>{' '}
-            hay hoy en los terrenos de {medidos.length} proyectos, según el
-            satélite. Elige uno para verlo en 3D.
-          </p>
+
+        {escritorio && !avisoAbierto && carga.estado === 'listo' && (
+          <div className="mapa-titulo vidrio-oscuro">
+            <p className="mapa-titulo-n">
+              {abiertos.length === 0
+                ? 'Ningún proyecto en consulta hoy'
+                : abiertos.length === 1
+                  ? '1 proyecto en consulta'
+                  : `${abiertos.length} proyectos en consulta`}
+            </p>
+            {medidos.length > 0 && (
+              <p>
+                {ha(haTotal, 0)} ha de árboles en los {medidos.length} terrenos
+                que se pudieron medir. Elige uno para verlo en 3D.
+              </p>
+            )}
+          </div>
+        )}
+
+        {escritorio && avisoAbierto && conTerreno ? (
+          <div className="escenario vidrio">
+            <div className="conmutador" role="group" aria-label="Qué mostrar">
+              <button
+                type="button"
+                aria-pressed={!desmonte}
+                onClick={() => setDesmonte(false)}
+              >
+                Hoy
+              </button>
+              <button
+                type="button"
+                aria-pressed={desmonte}
+                onClick={() => setDesmonte(true)}
+              >
+                Si se desmonta
+              </button>
+            </div>
+            <ul className="claves" aria-label="Qué se ve en el mapa">
+              {desmonte ? (
+                <>
+                  <li data-clave="desmonte">Terreno desmontado</li>
+                  <li data-clave="borde">
+                    Árboles a menos de {conTerreno.alrededor?.distanciaM ?? 100}{' '}
+                    m
+                  </li>
+                </>
+              ) : (
+                <li data-clave="arbol">
+                  Árboles según el satélite (altura exagerada)
+                </li>
+              )}
+              <li data-clave="muro">Orilla del terreno</li>
+            </ul>
+            <p aria-live="polite" className="escenario-nota">
+              {desmonte
+                ? 'Escenario, no una predicción: el aviso no dice cuánto se desmontaría.'
+                : 'Lo que el satélite ve hoy dentro y alrededor del terreno.'}
+            </p>
+          </div>
+        ) : (
+          !(escritorio && avisoAbierto) && (
+            <ul className="leyenda vidrio" aria-label="Colores del mapa">
+              <li data-urgencia="holgado">3 días o más</li>
+              <li data-urgencia="pronto">2 días</li>
+              <li data-urgencia="ultimo">Último día</li>
+              <li data-urgencia="cerrado">Cerró</li>
+              <li className="leyenda-tamano">Más grande, más árboles</li>
+            </ul>
+          )
         )}
       </div>
 
@@ -351,32 +402,44 @@ export default function App() {
                   : 'Buscando avisos nuevos…'}
               </p>
             )}
-            <label className="filtro">
-              Buscar
-              <input
-                type="search"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Nombre, expediente, empresa o lugar"
-              />
-            </label>
-            <label className="filtro">
-              Municipio
-              <select
-                value={municipio}
-                onChange={(e) => setMunicipio(e.target.value)}
-              >
-                <option value="">Todos ({avisos.length} avisos)</option>
-                {municipios.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </select>
-            </label>
+            <div className="filtros">
+              <label className="buscar">
+                <span className="oculto">Buscar</span>
+                <Lupa />
+                <input
+                  type="search"
+                  value={busqueda}
+                  onChange={(e) => setBusqueda(e.target.value)}
+                  placeholder="Buscar proyecto o lugar"
+                />
+              </label>
+              <label className="municipio">
+                <span className="oculto">Municipio</span>
+                <select
+                  value={municipio}
+                  onChange={(e) => setMunicipio(e.target.value)}
+                >
+                  <option value="">Todo Yucatán ({avisos.length})</option>
+                  {municipios.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
 
             <section aria-labelledby="t-abiertos">
-              <h2 id="t-abiertos">En consulta ahora</h2>
+              <h2 id="t-abiertos">
+                En consulta ahora{' '}
+                <span className="cuantos">{abiertos.length}</span>
+              </h2>
               {abiertos.length ? (
-                <Lista avisos={abiertos} onAbrir={abrir} />
+                <ul className="avisos">
+                  {abiertos.map((a) => (
+                    <li key={a.expediente}>
+                      <TarjetaAbierta aviso={a} onAbrir={abrir} />
+                    </li>
+                  ))}
+                </ul>
               ) : (
                 <p className="vacio">
                   {busqueda
@@ -388,8 +451,16 @@ export default function App() {
 
             {cerrados.length > 0 && (
               <section aria-labelledby="t-cerrados">
-                <h2 id="t-cerrados">Consultas que ya cerraron</h2>
-                <Lista avisos={cerrados} onAbrir={abrir} />
+                <h2 id="t-cerrados">
+                  Ya cerraron <span className="cuantos">{cerrados.length}</span>
+                </h2>
+                <ul className="avisos">
+                  {cerrados.map((a) => (
+                    <li key={a.expediente}>
+                      <TarjetaCerrada aviso={a} onAbrir={abrir} />
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
           </>
@@ -408,63 +479,145 @@ export default function App() {
         onAbrir={abrir}
         onCerrar={cerrar}
         escritorio={escritorio}
-        desmonte={desmonte}
-        onDesmonte={setDesmonte}
       />
     </div>
   );
 }
 
-function Lista({
-  avisos,
-  onAbrir,
-}: {
-  avisos: Aviso[];
-  onAbrir: (exp: string) => void;
-}) {
+const ha = (n: number, decimales = 1) =>
+  n.toLocaleString('es-MX', { maximumFractionDigits: decimales });
+
+const fechaCorta = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+
+/** Lo que midió el satélite, o null si el terreno no se pudo medir. */
+const medicion = (a: AvisoBD) => {
+  const t = leeJson<Medicion>(a.terreno);
+  return t?.clases?.length ? t : null;
+};
+
+const arbolesEn = (c?: { clases: { clase: string; hectareas: number }[] }) =>
+  c?.clases.find((x) => x.clase === 'arboles')?.hectareas ?? 0;
+
+function Lupa() {
   return (
-    <ul className="avisos">
-      {avisos.map((a) => (
-        <li key={a.expediente}>
-          <button
-            type="button"
-            className="aviso"
-            data-urgencia={a.urgencia}
-            onClick={() => onAbrir(a.expediente)}
-          >
-            <span className="cuenta" aria-hidden="true">
-              {a.urgencia === 'cerrado' ? (
-                <span className="cuenta-u">cerró</span>
-              ) : (
-                <>
-                  <span className="cuenta-n">{a.dias}</span>
-                  <span className="cuenta-u">
-                    {a.dias === 1 ? 'día' : 'días'}
-                  </span>
-                </>
-              )}
-            </span>
-            <span className="aviso-texto">
-              <strong>{titulo(a)}</strong>
-              <span>{lugar(a)}</span>
-              <span className="tenue">{resumenPlazo(a)}</span>
-              {a.urgencia !== 'cerrado' && <Cinta aviso={a} />}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <circle
+        cx="11"
+        cy="11"
+        r="6.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      <path
+        d="m16 16 4.5 4.5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 
-/** Los días hábiles del plazo como una cinta: los que quedan, en color. */
-function Cinta({ aviso }: { aviso: Aviso }) {
-  const total = Math.max(aviso.diasPlazo ?? 5, aviso.dias);
+function Flecha() {
   return (
-    <span className="cinta" aria-hidden="true">
-      {Array.from({ length: total }, (_, i) => (
-        <i key={i} data-queda={i >= total - aviso.dias} />
-      ))}
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path
+        d="M15 5l-7 7 7 7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function TarjetaAbierta({
+  aviso: a,
+  onAbrir,
+}: {
+  aviso: Aviso;
+  onAbrir: (exp: string) => void;
+}) {
+  const arboles = haArboles(a);
+  return (
+    <button
+      type="button"
+      className="tarjeta"
+      data-urgencia={a.urgencia}
+      onClick={() => onAbrir(a.expediente)}
+    >
+      <span className="tarjeta-cabeza">
+        <strong>{titulo(a)}</strong>
+        <span className="chip chip-plazo">
+          {a.dias === 1 ? 'Último día' : `${a.dias} días`}
+        </span>
+      </span>
+      <span className="tenue">{lugar(a)}</span>
+      <Linea aviso={a} />
+      {arboles > 0 && (
+        <span className="tenue">{ha(arboles)} ha de árboles en el terreno</span>
+      )}
+    </button>
+  );
+}
+
+function TarjetaCerrada({
+  aviso: a,
+  onAbrir,
+}: {
+  aviso: Aviso;
+  onAbrir: (exp: string) => void;
+}) {
+  const arboles = haArboles(a);
+  return (
+    <button
+      type="button"
+      className="tarjeta tarjeta-cerrada"
+      onClick={() => onAbrir(a.expediente)}
+    >
+      <span className="tarjeta-fecha">{fechaCorta(a.fechaLimite)}</span>
+      <span className="tarjeta-texto">
+        <strong>{titulo(a)}</strong>
+        <span>{lugar(a)}</span>
+      </span>
+      {arboles > 0 && (
+        <span className="chip chip-oscuro">{ha(arboles, 0)} ha de árboles</span>
+      )}
+    </button>
+  );
+}
+
+/**
+ * El plazo como línea de tiempo: de la publicación al vencimiento, un punto
+ * por día hábil; los que quedan, en el color de la urgencia.
+ */
+function Linea({ aviso: a, grande }: { aviso: Aviso; grande?: boolean }) {
+  const total = Math.max(a.diasPlazo ?? 5, a.dias);
+  return (
+    <span
+      className={`linea${grande ? ' linea-grande' : ''}`}
+      data-urgencia={a.urgencia}
+    >
+      <span className="linea-puntos" aria-hidden="true">
+        {Array.from({ length: total }, (_, i) => (
+          <i key={i} data-queda={i >= total - a.dias} />
+        ))}
+      </span>
+      <span className="linea-fechas">
+        <span>Publicado {fechaCorta(a.fechaPublicacion)}</span>
+        <span>
+          {a.urgencia === 'cerrado' ? 'Cerró' : 'Vence'}{' '}
+          {fechaCorta(a.fechaLimite)}
+        </span>
+      </span>
     </span>
   );
 }
@@ -475,16 +628,12 @@ function Ficha({
   onAbrir,
   onCerrar,
   escritorio,
-  desmonte,
-  onDesmonte,
 }: {
   aviso: Aviso | undefined;
   avisos: Aviso[];
   onAbrir: (exp: string) => void;
   onCerrar: () => void;
   escritorio: boolean;
-  desmonte: boolean;
-  onDesmonte: (si: boolean) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Al cerrar, `aviso` pasa a undefined de inmediato, pero la ficha tarda
@@ -494,14 +643,14 @@ function Ficha({
   const a = aviso ?? mostrado;
   useEffect(() => {
     const d = ref.current!;
-    // En computadora es un panel sobre el mapa, sin tapar lo demás: así se
-    // puede mover el mapa en 3D o elegir otro proyecto de la lista.
+    // En computadora es un panel sobre la lista, sin tapar el mapa: así se
+    // puede mover el mapa en 3D o elegir otro punto.
     if (aviso && !d.open) {
       if (escritorio) d.show();
       else d.showModal();
     }
     if (!aviso && d.open) d.close();
-    // Al pasar a otro proyecto desde "Otros proyectos cerca", empieza arriba.
+    // Al pasar a otro proyecto desde "Cerca de aquí", empieza arriba.
     d.scrollTop = 0;
   }, [aviso, escritorio]);
 
@@ -513,6 +662,7 @@ function Ficha({
     return () => removeEventListener('keydown', tecla);
   }, [aviso, escritorio, onCerrar]);
 
+  const t = a && medicion(a);
   return (
     <dialog
       ref={ref}
@@ -522,108 +672,122 @@ function Ficha({
     >
       {a && (
         <>
-          <button type="button" className="cerrar" onClick={onCerrar}>
-            Cerrar
+          <button type="button" className="regresar" onClick={onCerrar}>
+            <Flecha />
+            {escritorio ? 'Todos los proyectos' : 'Cerrar'}
           </button>
-          {nombreCorto(a) && (
-            <p className="ficha-tipo">
-              {capital(a.tipoProyecto ?? 'Proyecto')}
-            </p>
-          )}
-          <h2 id="ficha-titulo">
-            {nombreCorto(a) ?? capital(a.tipoProyecto ?? 'Proyecto')}
-          </h2>
-          <p className="ficha-lugar">{lugar(a)}</p>
 
-          {mapa && (
+          <header className="ficha-cabeza">
+            {nombreCorto(a) && (
+              <p className="ficha-tipo">
+                {capital(a.tipoProyecto ?? 'Proyecto')}
+              </p>
+            )}
+            <h2 id="ficha-titulo">
+              {nombreCorto(a) ?? capital(a.tipoProyecto ?? 'Proyecto')}
+            </h2>
+            <p className="ficha-lugar">{lugar(a)}</p>
+            <p className="chips">
+              <span className="chip chip-plazo" data-urgencia={a.urgencia}>
+                {a.urgencia === 'cerrado'
+                  ? 'Consulta cerrada'
+                  : a.dias === 1
+                    ? 'Último día'
+                    : `Quedan ${a.dias} días hábiles`}
+              </span>
+              <span className="chip">Expediente {a.expediente}</span>
+              {a.estado !== 'publicado' && (
+                <span className="chip">Sin revisar por una persona</span>
+              )}
+            </p>
+          </header>
+
+          {/* En celular no hay mapa 3D: una imagen fija del terreno. */}
+          {!escritorio && mapa && (
             <Suspense fallback={<div className="terreno-espera" />}>
               <Terreno
                 key={a.expediente}
                 aviso={a}
                 mapa={mapa}
                 descripcionLugar={lugar(a)}
-                vista3d={escritorio ? { desmonte, onDesmonte } : undefined}
               />
             </Suspense>
           )}
 
-          <div className="plazo" data-urgencia={a.urgencia}>
-            {a.urgencia === 'cerrado' ? (
-              <p className="plazo-frase">
-                La consulta cerró el {fechaLarga(a.fechaLimite)}.
-              </p>
-            ) : (
-              <>
-                <p className="plazo-numero">{a.dias}</p>
-                <p className="plazo-frase">
-                  {a.dias === 1
-                    ? 'Hoy es el último día hábil para revisarlo.'
-                    : `días hábiles para revisarlo. Vence el ${fechaLarga(a.fechaLimite)}.`}
-                </p>
-              </>
-            )}
+          <section className="widget" aria-labelledby="w-plazo">
+            <h3 id="w-plazo">Plazo para opinar</h3>
+            <p className="widget-n" data-urgencia={a.urgencia}>
+              {a.urgencia === 'cerrado'
+                ? `Cerró el ${fechaCorta(a.fechaLimite)}`
+                : a.dias === 1
+                  ? 'Hoy es el último día'
+                  : `${a.dias} días hábiles`}
+            </p>
+            <Linea aviso={a} grande />
             {a.fechaLimiteAproximada && (
-              <p className="nota">
+              <p className="widget-nota">
                 Fecha aproximada: el calendario oficial de días inhábiles de ese
                 año aún no se publica. Podría vencer uno o dos días después,
                 nunca antes.
               </p>
             )}
-          </div>
+          </section>
 
-          {a.urgencia !== 'cerrado' && (
-            <section className="ficha-bloque">
-              <h3>Cómo revisarlo</h3>
-              <p>
-                En persona, en la Secretaría de Desarrollo Sustentable:{' '}
-                {SDS.direccion}. Pide la Manifestación de Impacto Ambiental del
-                expediente <strong>{a.expediente}</strong>: el estudio que
-                explica qué daños podría causar el proyecto y cómo piensa
-                reducirlos.
+          <div className="widgets-2">
+            <section className="widget" aria-labelledby="w-sup">
+              <h3 id="w-sup">Superficie</h3>
+              <p className="widget-n">
+                {a.superficieM2 == null
+                  ? '—'
+                  : a.superficieM2 >= 10_000
+                    ? `${ha(a.superficieM2 / 10_000)} ha`
+                    : `${ha(a.superficieM2, 0)} m²`}
               </p>
-              <p>
-                Según el propio aviso, la consulta sirve para hacer
-                observaciones y proponer medidas adicionales para prevenir o
-                reducir los daños. Llévalas por escrito.
-              </p>
-              <p>
-                Antes de ir, confirma el horario al{' '}
-                <a href={`tel:+52${SDS.telefono.replace(/\s/g, '')}`}>
-                  {SDS.telefono}
-                </a>
-                .
+              <p className="widget-nota">Según el aviso</p>
+            </section>
+            <section className="widget" aria-labelledby="w-arb">
+              <h3 id="w-arb">Árboles dentro</h3>
+              <p className="widget-n">{t ? `${ha(arbolesEn(t))} ha` : '—'}</p>
+              <p className="widget-nota">
+                {t
+                  ? `${Math.round((100 * arbolesEn(t)) / t.hectareasMedidas)} % del terreno`
+                  : 'No se pudo medir'}
               </p>
             </section>
-          )}
+          </div>
 
-          <dl className="datos">
-            {a.nombreProyecto && !nombreCorto(a) && (
-              <>
-                <dt>Nombre en el aviso</dt>
-                <dd>{a.nombreProyecto}</dd>
-              </>
-            )}
-            {a.promovente && (
-              <>
-                <dt>Quién lo promueve</dt>
-                <dd>{a.promovente}</dd>
-              </>
-            )}
-            {a.superficieM2 != null && (
-              <>
-                <dt>Superficie</dt>
-                <dd>{superficie(a.superficieM2)}</dd>
-              </>
-            )}
-            <dt>Expediente</dt>
-            <dd>{a.expediente}</dd>
-            <dt>Publicado</dt>
-            <dd>{fechaLarga(a.fechaPublicacion)}</dd>
-          </dl>
-
-          {a.descripcion && <p className="descripcion">{a.descripcion}</p>}
-
+          <Huella medicion={t} />
+          {t && <Cobertura medicion={t} />}
+          {a.urgencia !== 'cerrado' && <ComoOpinar aviso={a} />}
           <Cercanos aviso={a} avisos={avisos} onAbrir={onAbrir} />
+
+          <details className="widget datos-aviso">
+            <summary>Datos del aviso</summary>
+            <dl className="datos">
+              {a.nombreProyecto && (
+                <>
+                  <dt>Nombre en el aviso</dt>
+                  <dd>{a.nombreProyecto}</dd>
+                </>
+              )}
+              {a.promovente && (
+                <>
+                  <dt>Quién lo promueve</dt>
+                  <dd>{a.promovente}</dd>
+                </>
+              )}
+              <dt>Publicado</dt>
+              <dd>{fechaLarga(a.fechaPublicacion)}</dd>
+            </dl>
+            {a.descripcion && <p className="descripcion">{a.descripcion}</p>}
+          </details>
+
+          <p className="advertencia">
+            Información extraída automáticamente; verifica en el documento
+            oficial.
+            {a.estado !== 'publicado' &&
+              ' Este aviso aún no lo revisa una persona.'}
+          </p>
 
           {/* Una consulta cerrada ya no se puede revisar: lo útil es el aviso
               original, y compartir pasa a segundo plano. */}
@@ -642,19 +806,153 @@ function Ficha({
               target="_blank"
               rel="noopener"
             >
-              Ver el aviso original (página {a.pagina})
+              Aviso original, pág. {a.pagina}
             </a>
           </div>
-
-          <p className="advertencia">
-            Información extraída automáticamente; verifica en el documento
-            oficial.
-            {a.estado !== 'publicado' &&
-              ' Este aviso aún no lo revisa una persona.'}
-          </p>
         </>
       )}
     </dialog>
+  );
+}
+
+/**
+ * Cuánto monte podría perderse: el de adentro si se desmonta todo, más el de
+ * la franja de alrededor que resiente el borde. Medido, no inventado: lo que
+ * es estimación se dice.
+ */
+function Huella({ medicion: t }: { medicion: Medicion | null | undefined }) {
+  if (!t)
+    return (
+      <section className="widget widget-oscuro" aria-labelledby="w-huella">
+        <h3 id="w-huella">Monte en juego</h3>
+        <p>
+          No se pudo medir: las coordenadas del aviso no se leyeron bien y el
+          terreno no se puede dibujar.
+        </p>
+      </section>
+    );
+  const dentro = arbolesEn(t);
+  const fuera = arbolesEn(t.alrededor);
+  const distancia = t.alrededor?.distanciaM ?? 100;
+  const total = dentro + fuera;
+  return (
+    <section className="widget widget-oscuro" aria-labelledby="w-huella">
+      <h3 id="w-huella">Monte en juego</h3>
+      <p className="widget-n">{ha(total)} ha de árboles</p>
+      {total > 0 && (
+        <span className="barra" aria-hidden="true">
+          <i data-clave="desmonte" style={{ flexGrow: dentro }} />
+          <i data-clave="borde" style={{ flexGrow: fuera }} />
+        </span>
+      )}
+      <ul className="huella">
+        <li data-clave="desmonte">
+          <span>
+            <strong>{ha(dentro)} ha</strong> dentro del terreno: se perderían si
+            se desmonta todo.
+          </span>
+        </li>
+        {t.alrededor && (
+          <li data-clave="borde">
+            <span>
+              <strong>{ha(fuera)} ha</strong> a menos de {distancia} m de la
+              orilla: el monte junto a un desmonte recibe más sol, viento y
+              sequedad, y pierde árboles.
+            </span>
+          </li>
+        )}
+      </ul>
+      <p className="widget-nota">
+        Estimación con imágenes de satélite, no una predicción oficial. El aviso
+        no dice cuánto se desmontará: eso viene en la Manifestación de Impacto
+        Ambiental.
+      </p>
+      <details>
+        <summary>Cómo se calcula</summary>
+        <p>
+          Kanan dibuja el terreno con las coordenadas del aviso y cuenta los
+          cuadros de 10 m donde el satélite ve árboles ({t.fuente.nombre}{' '}
+          {t.fuente.anio}). Luego hace lo mismo en una franja de {distancia} m
+          alrededor: hasta esa distancia, el monte que queda junto a un claro
+          pierde árboles grandes y humedad (efecto de borde; Laurance y colegas,
+          2002, el estudio más largo sobre fragmentos de selva). «Árboles»
+          incluye monte que volvió a crecer: el satélite no distingue selva
+          madura de vegetación joven.
+        </p>
+      </details>
+    </section>
+  );
+}
+
+// Cómo se dice cada clase de WorldCover, y su color en la barra.
+const CLASE: Record<string, { nombre: string; color: string }> = {
+  arboles: { nombre: 'Árboles', color: '#3f7a35' },
+  matorral: { nombre: 'Matorral', color: '#8a9a3c' },
+  pastizal: { nombre: 'Pastizal', color: '#c9c26a' },
+  cultivo: { nombre: 'Cultivo', color: '#e0a526' },
+  construido: { nombre: 'Construcciones', color: '#7d7f86' },
+  suelo_desnudo: { nombre: 'Suelo sin vegetación', color: '#c8a27a' },
+  agua: { nombre: 'Agua', color: '#2b7bb9' },
+  humedal: { nombre: 'Humedal', color: '#4aa3a0' },
+  manglar: { nombre: 'Manglar', color: '#1f6b5a' },
+};
+
+function Cobertura({ medicion: t }: { medicion: Medicion }) {
+  return (
+    <section className="widget" aria-labelledby="w-hoy">
+      <h3 id="w-hoy">Qué hay hoy en el terreno</h3>
+      <span className="barra" aria-hidden="true">
+        {t.clases.map((c) => (
+          <i
+            key={c.clase}
+            style={{
+              flexGrow: c.hectareas,
+              background: CLASE[c.clase]?.color,
+            }}
+          />
+        ))}
+      </span>
+      <ul className="clases">
+        {t.clases.map((c) => (
+          <li key={c.clase}>
+            <i style={{ background: CLASE[c.clase]?.color }} />
+            {CLASE[c.clase]?.nombre ?? c.clase}
+            <span>{ha(c.hectareas)} ha</span>
+          </li>
+        ))}
+      </ul>
+      <p className="widget-nota">
+        Satélite {t.fuente.nombre} {t.fuente.anio}, cuadros de{' '}
+        {t.fuente.resolucionM} m.
+      </p>
+    </section>
+  );
+}
+
+function ComoOpinar({ aviso: a }: { aviso: Aviso }) {
+  return (
+    <section className="widget" aria-labelledby="w-opinar">
+      <h3 id="w-opinar">Cómo opinar</h3>
+      <ol className="pasos">
+        <li>
+          Ve a la Secretaría de Desarrollo Sustentable: {SDS.direccion}.
+          Confirma el horario al{' '}
+          <a href={`tel:+52${SDS.telefono.replace(/\s/g, '')}`}>
+            {SDS.telefono}
+          </a>
+          .
+        </li>
+        <li>
+          Pide la Manifestación de Impacto Ambiental del expediente{' '}
+          <strong>{a.expediente}</strong>: el estudio que explica qué daños
+          podría causar el proyecto y cómo piensa reducirlos.
+        </li>
+        <li>
+          Entrega por escrito tus observaciones o las medidas que propones para
+          prevenir o reducir los daños.
+        </li>
+      </ol>
+    </section>
   );
 }
 
@@ -681,8 +979,8 @@ function Cercanos({
     .sort((x, y) => x.km - y.km);
   if (!cerca.length) return null;
   return (
-    <section className="ficha-bloque">
-      <h3>
+    <section className="widget" aria-labelledby="w-cerca">
+      <h3 id="w-cerca">
         {cerca.length === 1
           ? `Otro proyecto a menos de ${RADIO_KM} km`
           : `Otros ${cerca.length} proyectos a menos de ${RADIO_KM} km`}
@@ -691,10 +989,12 @@ function Cercanos({
         {cerca.map(({ b, km }) => (
           <li key={b.expediente}>
             <button type="button" onClick={() => onAbrir(b.expediente)}>
-              <strong>{titulo(b)}</strong>
               <span>
-                A {km.toLocaleString('es-MX', { maximumFractionDigits: 1 })} km,
-                en {lugar(b)}. {resumenPlazo(b)}.
+                <strong>{titulo(b)}</strong>
+                <span className="tenue">{lugar(b)}</span>
+              </span>
+              <span className="chip">
+                {km.toLocaleString('es-MX', { maximumFractionDigits: 1 })} km
               </span>
             </button>
           </li>
@@ -737,18 +1037,6 @@ const titulo = (a: AvisoBD) => {
 
 const lugar = (a: AvisoBD) =>
   a.localidad ? `${a.localidad}, ${a.municipio}` : a.municipio;
-
-const resumenPlazo = (a: Aviso) =>
-  a.urgencia === 'cerrado'
-    ? `Cerró el ${fechaLarga(a.fechaLimite)}`
-    : a.dias === 1
-      ? 'Hoy es el último día'
-      : `Quedan ${a.dias} días hábiles, vence el ${fechaLarga(a.fechaLimite)}`;
-
-const superficie = (m2: number) =>
-  m2 >= 10_000
-    ? `${(m2 / 10_000).toLocaleString('es-MX', { maximumFractionDigits: 1 })} hectáreas`
-    : `${m2.toLocaleString('es-MX', { maximumFractionDigits: 0 })} m²`;
 
 function ligaWhatsApp(a: Aviso) {
   const liga = `${location.origin}/?aviso=${encodeURIComponent(a.expediente)}`;

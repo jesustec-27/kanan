@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import type { Schema } from '../amplify/data/resource';
-import type { Terreno as Medicion } from '../amplify/shared/terreno';
 import { poligonoEnLatLng, type Vertice } from '../amplify/shared/coordenadas';
 import { leeJson } from './leeJson';
 
@@ -18,31 +17,16 @@ export default function Terreno({
   aviso,
   mapa,
   descripcionLugar,
-  vista3d,
 }: {
   aviso: Schema['Aviso']['type'];
   mapa: Llave;
   descripcionLugar: string;
-  /**
-   * En computadora el terreno ya se ve en 3D en el mapa grande: aquí van solo
-   * las hectáreas y el escenario "si se desmonta", sin la imagen fija.
-   */
-  vista3d?: { desmonte: boolean; onDesmonte: (si: boolean) => void };
 }) {
   const [fallo, setFallo] = useState(false);
   const anillo = poligonoEnLatLng(
     leeJson<Vertice[]>(aviso.coordenadasUtm),
     aviso.superficieM2,
   );
-  if (vista3d)
-    return anillo ? (
-      <Cobertura crudo={aviso.terreno} vista3d={vista3d} />
-    ) : (
-      <p className="terreno-aviso">
-        Las coordenadas del aviso no se leyeron bien: el mapa muestra la zona
-        aproximada y no se puede medir el terreno.
-      </p>
-    );
   const orilla = anillo && conOrilla(anillo);
   const parametros =
     orilla ??
@@ -87,93 +71,7 @@ export default function Terreno({
           : 'Zona aproximada: las coordenadas del aviso no se leyeron bien y el terreno no se dibuja. El punto amarillo es el centro estimado.'}{' '}
         La imagen de satélite puede tener meses o años.
       </figcaption>
-      {orilla && <Cobertura crudo={aviso.terreno} />}
     </figure>
-  );
-}
-
-// Cómo se dice cada clase de WorldCover después de "X ha".
-const NOMBRES: Record<string, string> = {
-  arboles: 'de árboles',
-  matorral: 'de matorral',
-  pastizal: 'de pastizal',
-  cultivo: 'de cultivo',
-  construido: 'con construcciones',
-  suelo_desnudo: 'de suelo sin vegetación',
-  agua: 'de agua',
-  humedal: 'de humedal',
-  manglar: 'de manglar',
-};
-
-const ha = (n: number) =>
-  n.toLocaleString('es-MX', { maximumFractionDigits: 1 });
-
-/**
- * Lo que el satélite ve hoy dentro del terreno. El dato principal son los
- * árboles, porque es lo que se desmonta; si no hay, la cobertura más grande.
- */
-function Cobertura({
-  crudo,
-  vista3d,
-}: {
-  crudo: unknown;
-  vista3d?: { desmonte: boolean; onDesmonte: (si: boolean) => void };
-}) {
-  const t = leeJson<Medicion>(crudo);
-  if (!t?.clases?.length) return null;
-  const arboles = t.clases.find((c) => c.clase === 'arboles');
-  const principal = arboles ?? t.clases[0];
-  const resto = t.clases.filter((c) => c !== principal);
-  const porcentaje = Math.round(
-    (100 * principal.hectareas) / t.hectareasMedidas,
-  );
-  return (
-    <div className="cobertura">
-      <p className="cobertura-dato">
-        <span className="cobertura-n">{ha(principal.hectareas)} ha</span>{' '}
-        {NOMBRES[principal.clase]} en el terreno, el {porcentaje} %.
-      </p>
-      {!arboles && <p>El satélite no ve árboles en este terreno.</p>}
-      {resto.length > 0 && (
-        <p>
-          Además:{' '}
-          {resto
-            .map((c) => `${ha(c.hectareas)} ha ${NOMBRES[c.clase]}`)
-            .join(', ')}
-          .
-        </p>
-      )}
-      {vista3d && arboles && (
-        <div className="escenario">
-          <div className="conmutador" role="group" aria-label="Qué mostrar">
-            <button
-              type="button"
-              aria-pressed={!vista3d.desmonte}
-              onClick={() => vista3d.onDesmonte(false)}
-            >
-              Hoy
-            </button>
-            <button
-              type="button"
-              aria-pressed={vista3d.desmonte}
-              onClick={() => vista3d.onDesmonte(true)}
-            >
-              Si se desmonta
-            </button>
-          </div>
-          <p aria-live="polite">
-            {vista3d.desmonte
-              ? `Escenario, no una predicción: así quedaría el terreno sin sus ${ha(arboles.hectareas)} ha de árboles. El aviso no dice cuánto se desmontaría; eso viene en la Manifestación de Impacto Ambiental.`
-              : 'En el mapa, cada cuadro verde es un cuadro de 10 m donde el satélite ve árboles. La altura está exagerada para que se vea.'}
-          </p>
-        </div>
-      )}
-      <p className="cobertura-fuente">
-        Medido con imágenes de satélite ({t.fuente.nombre} {t.fuente.anio},
-        cuadros de {t.fuente.resolucionM} m). «Árboles» incluye monte que volvió
-        a crecer: no distingue selva madura de vegetación joven.
-      </p>
-    </div>
   );
 }
 

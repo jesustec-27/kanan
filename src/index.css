@@ -1,19 +1,26 @@
 /*
- * Mundo "albarrada": la interfaz es piedra caliza (sascab) y monte; el color
- * se reserva al plazo (cenote, henequén, kankab) y al terreno elegido.
- * Los cuatro colores de urgencia se repiten en Mapa.tsx.
+ * Kanan: interfaz neutra y limpia (piedra clara, tinta casi negra) para que el
+ * color hable solo de dos cosas: el plazo (cenote, henequén, kankab) y el
+ * monte (verde árboles, rojo desmonte, ámbar franja de alrededor).
+ * Los colores del mapa se repiten en Mapa.tsx.
  */
 :root {
-  --sascab: #e4e6e1;
+  --fondo: #e4e5e0;
   --papel: #ffffff;
-  --monte: #17321f;
-  --tenue: #4a5a50;
-  --linea: #c9ccc5;
+  --tinta: #121a16;
+  --tenue: #565f59;
+  --linea: #d5d7d1;
+  --oscuro: #18211c;
+  --oscuro-tenue: #b9c2bc;
   --cenote: #0b6e78;
   --henequen: #8f5c00;
-  --kankab: #a3361c;
+  --kankab: #b3401f;
   --piedra: #69726c;
+  --arbol: #3f7a35;
+  --ambar: #e0a526;
   --whatsapp: #136c3d;
+  --radio: 1.5rem;
+  --radio-chico: 1rem;
   --u: var(--piedra);
   color-scheme: light;
 }
@@ -30,6 +37,18 @@
 [data-urgencia='cerrado'] {
   --u: var(--piedra);
 }
+[data-clave='arbol'] {
+  --c: var(--arbol);
+}
+[data-clave='desmonte'] {
+  --c: var(--kankab);
+}
+[data-clave='borde'] {
+  --c: var(--ambar);
+}
+[data-clave='muro'] {
+  --c: #dcdbd2;
+}
 
 * {
   box-sizing: border-box;
@@ -37,11 +56,11 @@
 
 body {
   margin: 0;
-  background: var(--sascab);
-  color: var(--monte);
+  background: var(--fondo);
+  color: var(--tinta);
   font-family: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
   font-size: 1.0625rem;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 h1,
@@ -58,7 +77,7 @@ a {
 
 ::selection {
   color: #fff;
-  background: var(--monte);
+  background: var(--tinta);
 }
 
 :focus-visible {
@@ -66,8 +85,43 @@ a {
   outline-offset: 2px;
 }
 
-/* Composición: en celular todo va en columna; en pantalla ancha el mapa
-   se queda fijo a la izquierda y la lista corre a la derecha. */
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * Vidrio líquido: solo sobre el mapa, donde hay algo que ver detrás. Blanco
+ * casi opaco para que el texto se lea sobre cualquier imagen de satélite.
+ */
+.vidrio {
+  background: rgb(255 255 255 / 0.72);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  border: 1px solid rgb(255 255 255 / 0.6);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    0 10px 30px rgb(10 20 15 / 0.25);
+}
+
+.vidrio-oscuro {
+  color: #fff;
+  background: rgb(16 24 20 / 0.55);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 10px 30px rgb(10 20 15 / 0.3);
+}
+
+/* Composición: en celular todo en columna; en computadora el mapa es una
+   tarjeta grande a la izquierda y la lista corre en una columna a la derecha.
+   Mismo corte que ANCHA en App.tsx. */
 .app {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -80,6 +134,8 @@ a {
 }
 .lienzo {
   grid-area: lienzo;
+  position: relative;
+  padding: 0 0.75rem;
 }
 .lista {
   grid-area: lista;
@@ -88,26 +144,24 @@ a {
 .pie {
   grid-area: pie;
   padding: 1.5rem 1.25rem 2.5rem;
+  color: var(--tenue);
+  font-size: 0.9375rem;
 }
 
-/* Computadora: riel de piedra a la izquierda con la lista; el mapa satelital
-   ocupa el resto, a todo lo alto. Mismo corte que ANCHA en App.tsx. */
 @media (min-width: 1000px) {
   .app {
-    grid-template-columns: 25rem minmax(0, 1fr);
-    grid-template-areas: 'encabezado lienzo' 'lista lienzo' 'pie lienzo';
+    grid-template-columns: minmax(0, 1fr) 28rem;
+    grid-template-areas: 'lienzo encabezado' 'lienzo lista' 'lienzo pie';
     grid-template-rows: auto 1fr auto;
-    background: var(--sascab);
-  }
-  .encabezado,
-  .lista,
-  .pie {
-    border-right: 1px solid var(--linea);
+    column-gap: 0.5rem;
+    padding: 0 0.5rem 0 1rem;
   }
   .lienzo {
     position: sticky;
-    top: 0;
-    height: 100vh;
+    top: 1rem;
+    height: calc(100vh - 2rem);
+    margin-top: 1rem;
+    padding: 0;
     display: flex;
   }
   .lienzo .mapa-marco {
@@ -119,71 +173,26 @@ a {
     height: auto;
     background: #26331f;
   }
-  .lienzo .leyenda[hidden] {
-    display: none;
-  }
-  .lienzo .leyenda {
-    position: absolute;
-    left: 1rem;
-    bottom: 2.5rem;
-    flex-direction: column;
-    padding: 0.75rem 1rem;
-    border: 0;
-    border-radius: 0.75rem;
-    box-shadow: 0 6px 20px rgb(23 50 31 / 0.3);
-  }
   .encabezado {
     padding-top: 1.75rem;
   }
-  h1 {
-    font-size: 1.6rem;
+  .pie {
+    padding-top: 0.5rem;
   }
-}
-
-.lienzo {
-  position: relative;
-}
-
-.leyenda-tamano::before {
-  width: 1.1em !important;
-  height: 1.1em !important;
-  background: transparent !important;
-  border: 2px solid var(--monte);
-}
-
-/* Sin proyecto elegido: cuánto monte hay en juego, y cómo verlo. */
-.resumen {
-  position: absolute;
-  top: 1rem;
-  right: 4rem;
-  max-width: 22rem;
-  margin: 0;
-  padding: 1rem 1.1rem;
-  font-size: 1.0625rem;
-  background: var(--sascab);
-  border-radius: 0.75rem;
-  box-shadow: 0 6px 20px rgb(23 50 31 / 0.3);
-}
-
-.resumen strong {
-  display: block;
-  font-size: 1.75rem;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
 }
 
 .marca {
   margin: 0;
-  color: var(--cenote);
-  font-weight: 800;
-  font-size: 1.25rem;
+  font-weight: 700;
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
 }
 
 h1 {
-  margin: 0.25rem 0 0.5rem;
-  font-size: clamp(1.6rem, 6vw, 2.2rem);
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  margin: 0.5rem 0;
+  font-size: clamp(1.6rem, 5vw, 2rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 
 .entrada {
@@ -196,7 +205,9 @@ h1 {
 .mapa {
   height: 45vh;
   min-height: 16rem;
+  overflow: hidden;
   background: #dfe4dd;
+  border-radius: var(--radio);
 }
 
 .mapa-marco {
@@ -209,8 +220,7 @@ h1 {
   margin: 0;
   padding: 0.75rem 1rem;
   background: var(--papel);
-  border: 1px solid var(--linea);
-  border-radius: 0.4rem;
+  border-radius: var(--radio-chico);
 }
 
 .mapa-vacio {
@@ -221,111 +231,307 @@ h1 {
   text-align: center;
 }
 
+/* Controles de MapLibre como botones redondos de vidrio. */
+.maplibregl-ctrl-top-right {
+  margin: 0.5rem;
+}
+.maplibregl-ctrl-group:not(:empty) {
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.72);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-radius: 1.5rem;
+  box-shadow: 0 6px 20px rgb(10 20 15 / 0.25);
+}
+.maplibregl-ctrl-group button {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+/* Lo que va encima del mapa */
+.mapa-titulo {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  max-width: 24rem;
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radio);
+}
+
+.mapa-titulo p {
+  margin: 0;
+}
+
+.mapa-titulo-n {
+  margin-bottom: 0.25rem !important;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
 .leyenda {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  margin: 0;
-  padding: 0.6rem 1.25rem;
+  gap: 0.25rem 0.9rem;
+  margin: 0.5rem 0.5rem 0;
+  padding: 0.5rem 0.9rem;
   list-style: none;
-  font-size: 0.9375rem;
-  background: var(--papel);
-  border-bottom: 1px solid var(--linea);
+  font-size: 0.875rem;
+  border-radius: 2rem;
+}
+
+/* En celular va debajo del mapa; en computadora, flotando encima. */
+@media (min-width: 1000px) {
+  .leyenda {
+    position: absolute;
+    left: 1rem;
+    bottom: 1rem;
+    max-width: calc(100% - 2rem);
+    margin: 0;
+  }
 }
 
 .leyenda li::before {
   content: '';
   display: inline-block;
-  width: 0.8em;
-  height: 0.8em;
-  margin-right: 0.4em;
+  width: 0.75em;
+  height: 0.75em;
+  margin-right: 0.35em;
   border-radius: 50%;
   background: var(--u);
   vertical-align: -0.05em;
 }
 
-/* Lista */
-.filtro {
+.leyenda .leyenda-tamano::before {
+  width: 1em;
+  height: 1em;
+  background: transparent;
+  border: 2px solid var(--tinta);
+}
+
+/* "Hoy" / "Si se desmonta", abajo al centro del mapa */
+.escenario {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  translate: -50%;
+  width: min(30rem, calc(100% - 2rem));
+  padding: 0.75rem;
+  border-radius: var(--radio);
+}
+
+.conmutador {
   display: grid;
-  gap: 0.3rem;
-  margin: 1.25rem 0 0.5rem;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  background: rgb(18 26 22 / 0.08);
+  border-radius: 2rem;
+}
+
+.conmutador button {
+  min-height: 2.75rem;
+  font: inherit;
   font-weight: 700;
+  color: var(--tinta);
+  background: transparent;
+  border: 0;
+  border-radius: 2rem;
+  cursor: pointer;
+}
+
+.conmutador button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--tinta);
+}
+
+.conmutador button:last-child[aria-pressed='true'] {
+  background: var(--kankab);
+}
+
+.claves {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.claves li::before {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.35em;
+  border-radius: 3px;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  vertical-align: -0.05em;
+}
+
+.escenario-nota {
+  margin: 0.35rem 0 0;
+  font-size: 0.875rem;
+  text-align: center;
+  color: var(--tenue);
+}
+
+/* Lista */
+.filtros {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+}
+
+@media (min-width: 520px) {
+  .filtros {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+.buscar {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.buscar svg {
+  position: absolute;
+  left: 1rem;
+  color: var(--tenue);
 }
 
 select,
 input[type='search'] {
-  font: inherit;
+  width: 100%;
   min-height: 3rem;
-  padding: 0 0.75rem;
-  color: var(--monte);
+  padding: 0 1rem;
+  font: inherit;
+  color: var(--tinta);
   background: var(--papel);
-  border: 2px solid var(--linea);
-  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 2rem;
+}
+
+input[type='search'] {
+  padding-left: 2.75rem;
+}
+
+input[type='search']::placeholder {
+  color: var(--tenue);
+}
+
+select:hover,
+input[type='search']:hover {
+  border-color: var(--linea);
 }
 
 .lista h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 1.75rem 0 0.75rem;
-  font-size: 1.25rem;
+  font-size: 1.375rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.cuantos {
+  color: var(--tenue);
+  font-size: 1rem;
 }
 
 .avisos {
   display: grid;
-  gap: 0.5rem;
+  gap: 0.6rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.aviso {
+.tarjeta {
   display: grid;
-  grid-template-columns: 3.25rem 1fr;
-  gap: 0.9rem;
-  align-items: start;
+  gap: 0.35rem;
   width: 100%;
-  padding: 0.85rem 0.9rem;
+  padding: 1rem 1.1rem;
   font: inherit;
   color: inherit;
   text-align: left;
   cursor: pointer;
   background: var(--papel);
-  border: 1px solid var(--linea);
-  border-radius: 0.4rem;
+  border: 0;
+  border-radius: var(--radio);
 }
 
-/* El color de urgencia vive en el número; el borde solo responde al ratón. */
+.tarjeta-cabeza {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* Las cerradas: tarjetas oscuras y compactas, con su fecha al lado. */
+.tarjeta-cerrada {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  color: #fff;
+  background: var(--oscuro);
+}
+
+.tarjeta-fecha {
+  grid-row: span 2;
+  min-width: 3.5rem;
+  color: var(--oscuro-tenue);
+  font-size: 0.9375rem;
+}
+
+.tarjeta-texto {
+  display: grid;
+}
+
+.tarjeta-texto span {
+  color: var(--oscuro-tenue);
+  font-size: 0.9375rem;
+}
+
+.tarjeta-cerrada .chip {
+  grid-column: 2;
+  justify-self: start;
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .aviso:hover {
-    border-color: var(--u);
+  .tarjeta:hover {
+    box-shadow: 0 0 0 2px var(--u);
+  }
+  .tarjeta-cerrada:hover {
+    box-shadow: 0 0 0 2px var(--oscuro-tenue);
   }
 }
 
-/* El número de días es lo único grande de la lista. */
-.cuenta {
-  display: grid;
-  justify-items: center;
-  color: var(--u);
-  line-height: 1;
-}
-
-.cuenta-n {
-  font-size: 2.4rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.cuenta-u {
-  margin-top: 0.15rem;
+.chip {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
   font-size: 0.875rem;
   font-weight: 700;
+  white-space: nowrap;
+  color: var(--tinta);
+  background: var(--fondo);
+  border-radius: 2rem;
 }
 
-.aviso-texto {
-  display: grid;
-  gap: 0.1rem;
+.chip-plazo {
+  color: #fff;
+  background: var(--u);
 }
 
-.aviso-texto strong {
-  font-size: 1.0625rem;
+.chip-oscuro {
+  color: #fff;
+  background: rgb(255 255 255 / 0.12);
 }
 
 .tenue {
@@ -333,22 +539,51 @@ input[type='search'] {
   font-size: 0.9375rem;
 }
 
+/* Línea de tiempo del plazo */
+.linea {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.25rem;
+}
+
+.linea-puntos {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+}
+
+.linea-puntos i {
+  height: 0.4rem;
+  border-radius: 1rem;
+  background: var(--linea);
+}
+
+.linea-puntos i[data-queda='true'] {
+  background: var(--u);
+}
+
+.linea-fechas {
+  display: flex;
+  justify-content: space-between;
+  color: var(--tenue);
+  font-size: 0.875rem;
+}
+
+.linea-grande .linea-puntos i {
+  height: 0.6rem;
+}
+
 .vacio,
 .estado {
-  padding: 1rem;
+  margin: 0;
+  padding: 1rem 1.1rem;
   background: var(--papel);
-  border: 1px dashed var(--linea);
-  border-radius: 0.4rem;
+  border-radius: var(--radio);
 }
 
 .estado p {
   margin-top: 0;
-}
-
-.pie {
-  color: var(--tenue);
-  font-size: 0.9375rem;
-  border-top: 1px solid var(--linea);
 }
 
 /* Botones: altos, para el pulgar. */
@@ -363,9 +598,9 @@ input[type='search'] {
   text-align: center;
   text-decoration: none;
   color: #fff;
-  background: var(--cenote);
+  background: var(--tinta);
   border: 2px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: 2rem;
   cursor: pointer;
 }
 
@@ -374,144 +609,86 @@ input[type='search'] {
 }
 
 .boton-secundario {
-  color: var(--cenote);
-  background: transparent;
-  border-color: var(--cenote);
+  color: var(--tinta);
+  background: var(--papel);
+  border-color: var(--linea);
 }
 
-/* Ficha */
+/* Ficha: hoja desde abajo en celular; en computadora, panel sobre la lista */
 .ficha {
   width: min(36rem, 100%);
   max-width: 100%;
   max-height: 100dvh;
   margin: auto auto 0;
-  padding: 1.25rem 1.25rem 1.5rem;
-  color: var(--monte);
-  background: var(--papel);
+  padding: 1rem 1rem 0;
+  color: var(--tinta);
+  background: var(--fondo);
   border: 0;
-  border-radius: 1rem 1rem 0 0;
+  border-radius: var(--radio) var(--radio) 0 0;
   /* Desde dónde entra y hacia dónde sale: en celular, desde el borde de abajo. */
   --fuera: translateY(100%);
 }
 
 .ficha::backdrop {
-  background: rgb(29 53 41 / 0.55);
+  background: rgb(18 26 22 / 0.55);
 }
 
 @media (min-width: 640px) {
   .ficha {
     margin: auto;
     max-height: 90dvh;
-    border-radius: 1rem;
+    border-radius: var(--radio);
     --fuera: translateY(1.5rem);
   }
 }
 
-/* En computadora la ficha es un panel fijo sobre el mapa, a la derecha. */
 @media (min-width: 1000px) {
   .ficha {
     position: fixed;
-    inset: 1rem 1rem 1rem auto;
+    inset: 1rem 0.5rem 1rem auto;
     z-index: 5;
-    width: 26rem;
+    width: 28rem;
+    /* El <dialog> mide lo que su contenido; se fija al alto de la ventana
+       para que el panel tenga su propia barra de desplazamiento. */
+    height: calc(100dvh - 2rem);
     max-height: none;
     margin: 0;
+    padding: 0.75rem 0.75rem 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: var(--sascab);
-    box-shadow: 0 12px 36px rgb(23 50 31 / 0.4);
     --fuera: translateX(2rem);
   }
-  .ficha .cerrar {
-    background: var(--papel);
-  }
-  .ficha .advertencia {
-    background: var(--papel);
-  }
-  .ficha .cercanos button {
-    background: var(--papel);
-  }
 }
 
-/* Los días hábiles del plazo como una cinta fija. */
-.cinta {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 3px;
-  margin-top: 0.4rem;
-}
-
-.cinta i {
-  height: 0.45rem;
-  border-radius: 2px;
-  background: var(--linea);
-}
-
-.cinta i[data-queda='true'] {
-  background: var(--u);
-}
-
-/* "Hoy" / "Si se desmonta" */
-.escenario {
-  margin: 0.75rem 0 0.5rem;
-}
-
-.conmutador {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 4px;
-  background: color-mix(in srgb, var(--monte) 12%, var(--sascab));
-  border-radius: 0.6rem;
-}
-
-.conmutador button {
+.regresar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   min-height: 2.75rem;
+  padding: 0 1rem 0 0.7rem;
   font: inherit;
   font-weight: 700;
-  color: var(--monte);
-  background: transparent;
-  border: 0;
-  border-radius: 0.45rem;
-  cursor: pointer;
-}
-
-.conmutador button[aria-pressed='true'] {
-  color: #fff;
-  background: var(--monte);
-}
-
-.conmutador button:last-child[aria-pressed='true'] {
-  background: var(--kankab);
-}
-
-.escenario p {
-  margin: 0.5rem 0 0;
-  font-size: 0.9375rem;
-}
-
-.cerrar {
-  float: right;
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  font: inherit;
-  font-weight: 700;
-  color: var(--monte);
-  background: var(--sascab);
+  color: var(--tinta);
+  background: var(--papel);
   border: 0;
   border-radius: 2rem;
   cursor: pointer;
 }
 
+.ficha-cabeza {
+  padding: 1rem 0.5rem 0.75rem;
+}
+
 .ficha-tipo {
-  margin: 0.4rem 0 0;
+  margin: 0;
   color: var(--tenue);
 }
 
 .ficha h2 {
-  margin: 0.15rem 0 0.25rem;
-  font-size: 1.6rem;
-  font-weight: 800;
+  margin: 0.1rem 0;
+  font-size: 2rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 
 .ficha-lugar {
@@ -519,61 +696,213 @@ input[type='search'] {
   font-size: 1.125rem;
 }
 
-.plazo {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 0.9rem;
-  align-items: center;
-  margin: 1.25rem 0;
-  padding: 1rem;
-  color: var(--u);
-  background: color-mix(in srgb, var(--u) 9%, white);
-  border-radius: 0.6rem;
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
 }
 
-.plazo p {
+.chips .chip:not(.chip-plazo) {
+  background: var(--papel);
+}
+
+/* Widgets */
+.widget {
+  margin: 0 0 0.6rem;
+  padding: 1.1rem 1.2rem;
+  background: var(--papel);
+  border-radius: var(--radio);
+}
+
+.widget h3 {
+  margin: 0 0 0.35rem;
+  color: var(--tenue);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.widget p {
   margin: 0;
 }
 
-.plazo-numero {
-  font-size: 4.5rem;
-  font-weight: 800;
-  line-height: 0.9;
+.widget-n {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
-.plazo-frase {
-  font-size: 1.125rem;
-  font-weight: 700;
-  grid-column: span 1;
+.widget-n[data-urgencia] {
+  color: var(--u);
 }
 
-.plazo > .plazo-frase:only-child,
-.plazo > .plazo-frase:first-child {
-  grid-column: 1 / -1;
+.widget-nota {
+  margin-top: 0.5rem !important;
+  color: var(--tenue);
+  font-size: 0.875rem;
 }
 
-.plazo .nota {
-  grid-column: 1 / -1;
-  margin-top: 0.75rem;
-  color: var(--monte);
+.widgets-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.widget-oscuro {
+  color: #fff;
+  background: var(--oscuro);
+}
+
+.widget-oscuro h3,
+.widget-oscuro .widget-nota {
+  color: var(--oscuro-tenue);
+}
+
+.widget details {
+  margin-top: 0.6rem;
   font-size: 0.9375rem;
 }
 
-.ficha-bloque h3 {
-  margin: 0 0 0.35rem;
-  font-size: 1.125rem;
+.widget summary {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.ficha-bloque p {
-  margin: 0 0 0.5rem;
+.widget details p {
+  margin: 0.25rem 0 0.25rem;
+}
+
+.widget-oscuro summary {
+  color: #fff;
+}
+
+/* Barra de proporciones: monte en juego y coberturas */
+.barra {
+  display: flex;
+  gap: 3px;
+  height: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.barra i {
+  flex-basis: 0;
+  min-width: 4px;
+  border-radius: 1rem;
+  background: var(--c);
+}
+
+.huella {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+
+.huella li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem;
+  color: var(--oscuro-tenue);
+}
+
+.huella li::before {
+  content: '';
+  width: 0.8em;
+  height: 0.8em;
+  margin-top: 0.35em;
+  border-radius: 3px;
+  background: var(--c);
+}
+
+.huella strong {
+  color: #fff;
+}
+
+.clases {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+
+.clases li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.clases i {
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 3px;
+}
+
+.clases span {
+  font-variant-numeric: tabular-nums;
+}
+
+.pasos {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.25rem 0 0;
+  padding-left: 1.3rem;
+}
+
+.pasos li::marker {
+  font-weight: 700;
+}
+
+.cercanos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cercanos button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--linea);
+  cursor: pointer;
+}
+
+.cercanos li:first-child button {
+  border-top: 0;
+}
+
+.cercanos button > span:first-child {
+  display: grid;
+}
+
+.datos-aviso summary {
+  color: var(--tinta);
+  font-size: 1rem;
 }
 
 .datos {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 0.35rem 1rem;
-  margin: 1.25rem 0;
+  margin: 0.5rem 0;
 }
 
 .datos dt {
@@ -589,10 +918,28 @@ input[type='search'] {
   color: var(--tenue);
 }
 
+.advertencia {
+  margin: 0.25rem 0.5rem 0.75rem;
+  color: var(--tenue);
+  font-size: 0.875rem;
+}
+
+/* Las acciones se quedan pegadas abajo de la ficha. */
 .acciones {
   display: grid;
-  gap: 0.6rem;
-  margin: 1.25rem 0 1rem;
+  gap: 0.5rem;
+  margin: 0 -1rem;
+  padding: 0.75rem 1rem 1rem;
+  background: linear-gradient(transparent, var(--fondo) 30%);
+}
+
+@media (min-width: 1000px) {
+  .acciones {
+    position: sticky;
+    bottom: 0;
+    margin: 0 -0.75rem;
+    padding: 0.75rem;
+  }
 }
 
 /* En una consulta cerrada, el aviso original pasa primero. */
@@ -600,20 +947,40 @@ input[type='search'] {
   order: -1;
 }
 
-.advertencia {
+/* El terreno sobre satélite, solo en celular. */
+.terreno {
+  margin: 0 0 0.6rem;
+  overflow: hidden;
+  background: var(--papel);
+  border-radius: var(--radio);
+}
+
+.terreno img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--oscuro);
+}
+
+.terreno figcaption,
+.terreno-aviso {
   margin: 0;
-  padding: 0.75rem;
-  font-size: 0.9375rem;
-  background: var(--sascab);
-  border-radius: 0.4rem;
+  padding: 0.6rem 1.1rem 0.8rem;
+  color: var(--tenue);
+  font-size: 0.875rem;
+}
+
+.terreno-espera {
+  aspect-ratio: 16 / 10;
+  margin: 0 0 0.6rem;
+  background: var(--oscuro);
+  border-radius: var(--radio);
 }
 
 /*
- * Movimiento (tesis aprobada el 17 dic): solo explica qué cambió.
- * La ficha sube como hoja (260 ms, frena suave) y baja más rápido al cerrar
- * (180 ms): la salida siempre es más discreta que la entrada. allow-discrete
- * deja que display y overlay esperen a que termine la salida.
- * Con "reducir movimiento" no se define ninguna transición: todo es instantáneo.
+ * Movimiento: solo explica qué cambió. La ficha entra (260 ms, frena suave) y
+ * sale más rápido (180 ms). allow-discrete deja que display y overlay esperen
+ * a que termine la salida. Con "reducir movimiento" todo es instantáneo.
  */
 @media (prefers-reduced-motion: no-preference) {
   .ficha,
@@ -656,87 +1023,19 @@ input[type='search'] {
     }
   }
 
-  /* Al tocar, el aviso o el botón se hunde: confirma que el toque llegó. */
-  .aviso,
+  .tarjeta,
   .boton,
-  .cerrar {
-    transition: transform 90ms ease-out;
+  .regresar,
+  .conmutador button {
+    transition:
+      transform 90ms ease-out,
+      background-color 200ms ease-out,
+      box-shadow 150ms ease-out;
   }
 
-  .aviso:active,
+  .tarjeta:active,
   .boton:active,
-  .cerrar:active {
+  .regresar:active {
     transform: scale(0.98);
   }
-}
-
-/* El terreno sobre satélite: la imagen llega a la orilla de la ficha. */
-.terreno {
-  margin: 1rem -1.25rem 0;
-}
-
-.terreno img {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: var(--monte);
-}
-
-.terreno figcaption,
-.terreno-aviso {
-  margin: 0.4rem 1.25rem 0;
-  color: var(--tenue);
-  font-size: 0.9375rem;
-}
-
-.cercanos {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.cercanos button {
-  display: grid;
-  gap: 0.15rem;
-  width: 100%;
-  margin-bottom: 0.5rem;
-  padding: 0.75rem;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-  background: var(--sascab);
-  border: 0;
-  border-radius: 0.6rem;
-  cursor: pointer;
-}
-
-.terreno-espera {
-  aspect-ratio: 16 / 10;
-  margin: 1rem -1.25rem 0;
-  background: var(--monte);
-}
-
-.cobertura {
-  margin: 0.75rem 1.25rem 0;
-}
-
-.cobertura p {
-  margin: 0 0 0.35rem;
-}
-
-.cobertura-dato {
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-
-.cobertura-n {
-  font-size: 2rem;
-  font-weight: 800;
-  color: var(--monte);
-  font-variant-numeric: tabular-nums;
-}
-
-.cobertura-fuente {
-  color: var(--tenue);
-  font-size: 0.9375rem;
 }

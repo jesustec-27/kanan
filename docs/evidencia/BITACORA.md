@@ -82,3 +82,10 @@ del terreno y el escenario rotulado «Si se desmonta». Se usó el skill
 `aws-amplify` (Gen 2: campo nuevo en Amplify Data). Probado primero en la
 sandbox (`ampx sandbox --once` y recálculo de los 11 avisos) antes de subir a
 `main`.
+
+**2026-12-18 (monte en juego y rediseño en widgets).** La función diaria mide
+también una franja de 100 m alrededor de cada terreno (efecto de borde) y guarda
+dónde están esos árboles; la app suma «monte en juego» (adentro + franja) como
+estimación rotulada. Rediseño: mapa como tarjeta grande con controles de vidrio
+y la información en widgets. Se usó el skill `aws-amplify` (Gen 2, sandbox
+primero; hubo que renovar la sesión SSO) antes de subir a `main`.
