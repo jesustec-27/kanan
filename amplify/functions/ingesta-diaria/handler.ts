@@ -4,7 +4,8 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/ingesta-diaria';
 import type { Schema } from '../../data/resource';
-import { avisosDelDia } from '../../shared/diario-oficial';
+import { avisosDelDia, type Vertice } from '../../shared/diario-oficial';
+import { coberturaDelTerreno } from '../../shared/terreno';
 
 const { resourceConfig, libraryOptions } =
   await getAmplifyDataClientConfig(env);
@@ -20,15 +21,40 @@ function hoyEnMerida() {
 }
 
 /**
+ * El dato del satélite nunca detiene la ingesta: si WorldCover no responde, el
+ * aviso se guarda igual, sin `terreno`, y queda en el registro.
+ */
+async function terrenoDe(
+  expediente: string,
+  vertices: Vertice[] | null | undefined,
+  superficieM2: number | null | undefined,
+) {
+  try {
+    const t = await coberturaDelTerreno(vertices, superficieM2);
+    console.log(
+      t
+        ? `  ${expediente}: terreno medido, ${JSON.stringify(t.clases)}`
+        : `  ${expediente}: el polígono no cuadra con la superficie; no se mide`,
+    );
+    return t ? JSON.stringify(t) : null;
+  } catch (e) {
+    console.error(`  ${expediente}: WorldCover no respondió:`, e);
+    return null;
+  }
+}
+
+/**
  * Se puede invocar a mano con `{"fecha":"2026-06-01"}` para recargar un día:
  * como el aviso se identifica por su expediente, volver a correrlo actualiza
- * en vez de duplicar.
+ * en vez de duplicar. Con `{"recalcularTerreno":true}` solo vuelve a medir el
+ * terreno de los avisos ya guardados, sin OCR ni Bedrock.
  */
 export const handler: EventBridgeHandler<
   'Scheduled Event',
-  { fecha?: string },
+  { fecha?: string; recalcularTerreno?: boolean },
   void
 > = async (evento) => {
+  if (evento.detail?.recalcularTerreno) return recalculaTerreno();
   const fecha = evento.detail?.fecha ?? hoyEnMerida();
   console.log(`Ingesta del ${fecha}`);
 
@@ -66,6 +92,11 @@ export const handler: EventBridgeHandler<
         : null,
       lat: aviso.lat,
       lng: aviso.lng,
+      terreno: await terrenoDe(
+        aviso.expediente,
+        aviso.coordenadasUtm,
+        aviso.superficieM2,
+      ),
       fechaPublicacion: aviso.fechaPublicacion,
       fechaLimite: aviso.fechaLimite,
       fechaLimiteAproximada: aviso.fechaLimiteAproximada,
@@ -103,3 +134,27 @@ export const handler: EventBridgeHandler<
     `Ingesta del ${fecha}: ${guardados} de ${avisos.length} aviso(s) guardado(s)`,
   );
 };
+
+async function recalculaTerreno() {
+  const { data, errors } = await client.models.Aviso.list({ limit: 1000 });
+  if (errors?.length) throw new Error(JSON.stringify(errors));
+  let medidos = 0;
+  for (const a of data) {
+    const vertices =
+      typeof a.coordenadasUtm === 'string'
+        ? (JSON.parse(a.coordenadasUtm) as Vertice[])
+        : null;
+    const terreno = await terrenoDe(a.expediente, vertices, a.superficieM2);
+    const r = await client.models.Aviso.update({
+      expediente: a.expediente,
+      terreno,
+    });
+    if (r.errors?.length)
+      console.error(
+        `No se pudo guardar ${a.expediente}:`,
+        JSON.stringify(r.errors),
+      );
+    else if (terreno) medidos++;
+  }
+  console.log(`Terreno medido en ${medidos} de ${data.length} aviso(s)`);
+}

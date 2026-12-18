@@ -120,7 +120,8 @@ export function centroEnLatLng(vertices: Vertice[] | null | undefined) {
  * OCR). Aun así, el OCR a veces revuelve el orden de la tabla y el polígono sale
  * cruzado: por eso solo se acepta si su área se parece a la superficie que
  * declara el propio aviso (entre 75 % y 133 %). En los 11 avisos de 2026 los
- * polígonos buenos dan entre 0.99 y 1.23, y los revueltos 0.32 y 0.45. Sin
+ * 8 polígonos buenos dan entre 0.99 y 1.03; los revueltos, 0.32 y 0.45, y el
+ * de la tabla repetida (110/2026), 0.61 una vez quitada la repetición. Sin
  * superficie declarada no hay con qué comprobarlo y devuelve null: más vale no
  * dibujar un terreno que dibujar uno falso.
  */
@@ -132,7 +133,10 @@ export function poligonoEnLatLng(
   for (const v of vertices ?? []) {
     if (!Number.isFinite(v?.x) || !Number.isFinite(v?.y)) continue;
     const a = acomodaVertice(v.x, v.y);
-    if (a) acomodados.push(a);
+    // Un vértice repetido es la tabla leída dos veces por el OCR (visto en
+    // 110/2026): el polígono daría dos vueltas sobre sí mismo.
+    if (a && !acomodados.some((b) => b.x === a.x && b.y === a.y))
+      acomodados.push(a);
   }
   const mx = mediana(acomodados.map((v) => v.x));
   const my = mediana(acomodados.map((v) => v.y));

@@ -190,6 +190,14 @@ console.log(
   `${sinPoligono === null ? '✓' : '✗'} con dos vértices no hay polígono → null`,
 );
 
+// La tabla leída dos veces por el OCR (110/2026): mismo polígono, sin repetir.
+const doble = poligonoEnLatLng([...TAGORA, ...TAGORA], 500_000);
+const dobleBien = doble?.length === 15;
+if (!dobleBien) fallas++;
+console.log(
+  `${dobleBien ? '✓' : '✗'} tabla repetida → ${doble?.length ?? 0} vértices (15)`,
+);
+
 // Mismos vértices, pero el aviso declara el doble: algo se leyó mal.
 const noCuadra = poligonoEnLatLng(TAGORA, 1_000_000);
 if (noCuadra !== null) fallas++;
@@ -203,6 +211,6 @@ console.log(
 );
 
 console.log(
-  fallas ? `\n${fallas} caso(s) mal.` : '\nLos 12 casos salen donde deben.',
+  fallas ? `\n${fallas} caso(s) mal.` : '\nLos 13 casos salen donde deben.',
 );
 process.exit(fallas ? 1 : 0);

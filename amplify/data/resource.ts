@@ -35,6 +35,10 @@ const schema = a
         coordenadasUtm: a.json(),
         lat: a.float(),
         lng: a.float(),
+        // Qué hay hoy en el terreno según el satélite (amplify/shared/terreno.ts):
+        // hectáreas por tipo de cobertura, con su fuente y año. Null si el
+        // polígono no pasó la comprobación de área o el satélite no respondió.
+        terreno: a.json(),
 
         fechaPublicacion: a.date().required(),
         fechaLimite: a.date().required(),
