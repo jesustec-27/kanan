@@ -198,6 +198,31 @@ console.log(
   `${dobleBien ? '✓' : '✗'} tabla repetida → ${doble?.length ?? 0} vértices (15)`,
 );
 
+// MIA-169/2025 tal como quedó en producción: el OCR intercaló las dos columnas
+// de la tabla y el polígono zigzaguea, aunque su área cae cerca de la declarada.
+const ZIGZAG = [
+  [225432.8469, 2331663.9794],
+  [225384.3946, 2331545.8856],
+  [225433.6449, 2331657.0673],
+  [225377.4958, 2331541.3286],
+  [225368.4558, 2331536.3218],
+  [225362.8357, 2331533.6999],
+  [225355.1449, 2331355.1449],
+  [225347.2624, 2331528.1698],
+  [225347.1974, 2331525.8279],
+  [225329.023, 2331524.587],
+  [225303.7665, 2331521.644],
+  [225275.3098, 2331712.5087],
+  [225295.548, 2331715.1315],
+  [225295.186, 2331724.4775],
+  [225361.2493, 2331724.0329],
+  [225423.2002, 2331732.3403],
+  [225432.8469, 2331663.9794],
+].map(([x, y]) => v(x, y));
+const zigzag = poligonoEnLatLng(ZIGZAG, 25_590.03);
+if (zigzag !== null) fallas++;
+console.log(`${zigzag === null ? '✓' : '✗'} lados que se cruzan → null`);
+
 // Mismos vértices, pero el aviso declara el doble: algo se leyó mal.
 const noCuadra = poligonoEnLatLng(TAGORA, 1_000_000);
 if (noCuadra !== null) fallas++;
@@ -211,6 +236,6 @@ console.log(
 );
 
 console.log(
-  fallas ? `\n${fallas} caso(s) mal.` : '\nLos 13 casos salen donde deben.',
+  fallas ? `\n${fallas} caso(s) mal.` : '\nLos 14 casos salen donde deben.',
 );
 process.exit(fallas ? 1 : 0);

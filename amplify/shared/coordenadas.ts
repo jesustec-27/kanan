@@ -144,6 +144,9 @@ export function poligonoEnLatLng(
     (v) => Math.hypot(v.x - mx, v.y - my) < 3000,
   );
   if (buenos.length < 3 || !superficieM2) return null;
+  // Un polígono con lados que se cruzan es una tabla mal leída aunque el área
+  // cuadre por casualidad (MIA-169/2025 en producción: columnas intercaladas).
+  if (seCruza(buenos)) return null;
   const razon = areaM2(buenos) / superficieM2;
   if (razon < 0.75 || razon > 1.33) return null;
   return buenos.map(
@@ -160,4 +163,25 @@ function areaM2(p: Vertice[]) {
     s += a.x * b.y - b.x * a.y;
   }
   return Math.abs(s / 2);
+}
+
+// ¿Algún par de lados no contiguos se cruza? ponytail: O(n²), sobra para las
+// decenas de vértices de un aviso.
+function seCruza(p: Vertice[]) {
+  const n = p.length;
+  const giro = (a: Vertice, b: Vertice, c: Vertice) =>
+    Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue; // comparten el vértice 0
+      const [a, b] = [p[i], p[(i + 1) % n]];
+      const [c, d] = [p[j], p[(j + 1) % n]];
+      if (
+        giro(a, b, c) * giro(a, b, d) < 0 &&
+        giro(c, d, a) * giro(c, d, b) < 0
+      )
+        return true;
+    }
+  }
+  return false;
 }
