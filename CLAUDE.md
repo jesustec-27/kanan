@@ -1,8 +1,8 @@
-# Kanan
+# Kanan Lu'um
 
-> _Kanan_ significa "cuidar" en maya.
+> _Kanan Lu'um_ significa "cuidar la tierra" en maya. (Antes se llamaba solo Kanan; el código y los recursos de AWS conservan ese nombre.)
 
-Kanan es una app web que avisa a vecinos, ejidos y colectivos de Yucatán cuando un proyecto entra a **consulta pública de impacto ambiental**, antes de que se venza el plazo.
+Kanan Lu'um es una app web que avisa a vecinos, ejidos y colectivos de Yucatán cuando un proyecto entra a **consulta pública de impacto ambiental**, antes de que se venza el plazo.
 
 Este archivo da contexto al asistente de código en cada sesión. Léelo completo antes de cualquier tarea.
 
