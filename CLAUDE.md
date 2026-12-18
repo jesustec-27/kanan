@@ -92,7 +92,7 @@ Fuente secundaria (después del MVP): la **Gaceta Ecológica** de Semarnat (proy
 - **Suscripcion:** usuario, lista de municipios, canal (`correo` | `whatsapp`).
 - **Municipio / Localidad:** catálogo con coordenadas (carga inicial desde INEGI).
 
-Reglas de lectura: cualquiera puede leer avisos publicados sin iniciar sesión. Solo el dueño lee y edita su suscripción. Solo el grupo `admin` cambia el estado de un aviso.
+Reglas de lectura: cualquiera puede leer todos los avisos sin iniciar sesión, también los `pendiente_revision` (decisión del 17 dic: esperar la revisión de un admin se come días de un plazo de cinco); la ficha dice cuando un aviso aún no lo revisa una persona. Solo el dueño lee y edita su suscripción. Solo el grupo `admin` cambia el estado de un aviso.
 
 ---
 

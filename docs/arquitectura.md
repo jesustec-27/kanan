@@ -196,8 +196,10 @@ de Pascua.
   `AmplifyBackendRole-d1u13qwtnbl9gt`, y la app publicada tiene su propio
   Cognito, AppSync, DynamoDB y función diaria. Los 11 avisos se recargaron
   invocando esa función con cada fecha.
-- **El sandbox también tiene su función diaria programada.** Mientras exista,
-  la ingesta corre dos veces cada mañana (unos centavos de Textract y Bedrock).
+- **Solo producción corre la ingesta sola.** La sandbox tenía su propio horario
+  y la ingesta se pagaba dos veces cada mañana. Ahora `schedule` solo se define
+  cuando existe `AWS_BRANCH`, que Amplify Hosting pone en su build; la función
+  de la sandbox sigue ahí para invocarla a mano con una fecha.
 - **Mapa base: Amazon Location, API de mapas v2.** No hace falta un recurso de
   mapa, solo una llave (`CfnAPIKey` en `backend.ts`) limitada a
   `geo-maps:GetTile` y a la URL de Amplify y `localhost:5173`. Desde otro
