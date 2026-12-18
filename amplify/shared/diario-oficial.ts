@@ -25,12 +25,23 @@ import {
 } from '@aws-sdk/client-bedrock-runtime';
 import { centroEnLatLng, type Vertice } from './coordenadas';
 import { fechaLimiteHabil } from './dias-inhabiles';
+import {
+  INSTRUCCIONES_IMPACTO,
+  datosParaImpacto,
+  validaImpacto,
+  type Impacto,
+} from './impacto';
 
 export { centroEnLatLng, type Vertice };
 
 const REGION = process.env.AWS_REGION ?? 'us-east-1';
 export const MODELO_BEDROCK =
   process.env.MODELO_BEDROCK ?? 'amazon.nova-micro-v1:0';
+
+// La explicación del impacto pide leer y redactar, no solo copiar datos:
+// Nova Micro daba preguntas genéricas; Lite usa las cifras del aviso.
+export const MODELO_IMPACTO =
+  process.env.MODELO_IMPACTO ?? 'amazon.nova-lite-v1:0';
 
 // Singular con un aviso, plural cuando la edición trae varios.
 const RENGLON_SDS = /SE OTORGAN? PLAZOS? PARA CONSULTAS? P[ÚU]BLICAS?/i;
@@ -204,6 +215,38 @@ export async function extraeAvisos(texto: string): Promise<AvisoExtraido[]> {
   if (!avisos?.length)
     throw new Error(`Bedrock no encontró ningún aviso:\n${json}`);
   return avisos.map(limpia);
+}
+
+/**
+ * Explicación sencilla y preguntas para la MIA (amplify/shared/impacto.ts).
+ * Dos intentos: si el modelo devuelve algo que no pasa la validación, se
+ * vuelve a pedir; si tampoco, quien llama guarda el aviso sin explicación.
+ */
+export function explicaImpacto(
+  aviso: Parameters<typeof datosParaImpacto>[0],
+  registra?: (mensaje: string) => void,
+): Promise<Impacto> {
+  return reintenta(
+    'explicación del impacto',
+    2,
+    async () => {
+      const r = await bedrock.send(
+        new ConverseCommand({
+          modelId: MODELO_IMPACTO,
+          system: [{ text: INSTRUCCIONES_IMPACTO }],
+          messages: [
+            { role: 'user', content: [{ text: datosParaImpacto(aviso) }] },
+          ],
+          inferenceConfig: { maxTokens: 1500, temperature: 0.2 },
+        }),
+      );
+      return validaImpacto(
+        r.output?.message?.content?.[0]?.text ?? '',
+        MODELO_IMPACTO,
+      );
+    },
+    registra,
+  );
 }
 
 /**

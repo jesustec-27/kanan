@@ -43,6 +43,10 @@ const schema = a
         // Aparte de `terreno` porque pesa decenas de KB: la lista no lo pide,
         // solo la ficha abierta en computadora.
         terrenoCeldas: a.json(),
+        // Explicación en palabras sencillas y preguntas para la MIA, redactadas
+        // por Bedrock con los datos de arriba (amplify/shared/impacto.ts). El
+        // nivel no se guarda: sale de reglas fijas y se calcula en la ficha.
+        impacto: a.json(),
 
         fechaPublicacion: a.date().required(),
         fechaLimite: a.date().required(),

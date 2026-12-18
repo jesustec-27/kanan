@@ -18,7 +18,7 @@ const backend = defineBackend({
 });
 
 // Textract y Bedrock no son recursos de Amplify: el permiso va a mano, acotado
-// a las dos operaciones que la función usa.
+// a las operaciones y modelos que la función usa.
 backend.ingestaDiaria.resources.lambda.addToRolePolicy(
   new PolicyStatement({
     actions: ['textract:DetectDocumentText'],
@@ -30,6 +30,8 @@ backend.ingestaDiaria.resources.lambda.addToRolePolicy(
     actions: ['bedrock:InvokeModel'],
     resources: [
       `arn:aws:bedrock:${backend.ingestaDiaria.stack.region}::foundation-model/amazon.nova-micro-v1:0`,
+      // Explicación del impacto y preguntas para la MIA (shared/impacto.ts).
+      `arn:aws:bedrock:${backend.ingestaDiaria.stack.region}::foundation-model/amazon.nova-lite-v1:0`,
     ],
   }),
 );

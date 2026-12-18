@@ -4,7 +4,12 @@ import { generateClient } from 'aws-amplify/data';
 import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
 import { env } from '$amplify/env/ingesta-diaria';
 import type { Schema } from '../../data/resource';
-import { avisosDelDia, type Vertice } from '../../shared/diario-oficial';
+import {
+  avisosDelDia,
+  explicaImpacto,
+  type Vertice,
+} from '../../shared/diario-oficial';
+import type { Terreno } from '../../shared/terreno';
 import { coberturaDelTerreno } from '../../shared/terreno';
 
 const { resourceConfig, libraryOptions } =
@@ -47,17 +52,39 @@ async function terrenoDe(
 }
 
 /**
+ * Igual que el terreno: si Bedrock falla, el aviso se guarda sin explicación
+ * y la ficha muestra solo el nivel, que no depende de la IA.
+ */
+async function impactoDe(
+  aviso: Parameters<typeof explicaImpacto>[0] & { expediente: string },
+  terreno: string | null,
+) {
+  try {
+    const impacto = await explicaImpacto({
+      ...aviso,
+      terreno: terreno ? (JSON.parse(terreno) as Terreno) : null,
+    });
+    return JSON.stringify(impacto);
+  } catch (e) {
+    console.error(`  ${aviso.expediente}: sin explicación del impacto:`, e);
+    return null;
+  }
+}
+
+/**
  * Se puede invocar a mano con `{"fecha":"2026-06-01"}` para recargar un día:
  * como el aviso se identifica por su expediente, volver a correrlo actualiza
  * en vez de duplicar. Con `{"recalcularTerreno":true}` solo vuelve a medir el
- * terreno de los avisos ya guardados, sin OCR ni Bedrock.
+ * terreno de los avisos ya guardados, sin OCR ni Bedrock, y con
+ * `{"recalcularImpacto":true}` solo vuelve a redactar su explicación.
  */
 export const handler: EventBridgeHandler<
   'Scheduled Event',
-  { fecha?: string; recalcularTerreno?: boolean },
+  { fecha?: string; recalcularTerreno?: boolean; recalcularImpacto?: boolean },
   void
 > = async (evento) => {
   if (evento.detail?.recalcularTerreno) return recalculaTerreno();
+  if (evento.detail?.recalcularImpacto) return recalculaImpacto();
   const fecha = evento.detail?.fecha ?? hoyEnMerida();
   console.log(`Ingesta del ${fecha}`);
 
@@ -79,6 +106,11 @@ export const handler: EventBridgeHandler<
       continue;
     }
 
+    const medido = await terrenoDe(
+      aviso.expediente,
+      aviso.coordenadasUtm,
+      aviso.superficieM2,
+    );
     const registro = {
       expediente: aviso.expediente,
       tipoProyecto: aviso.tipoProyecto ?? null,
@@ -95,11 +127,11 @@ export const handler: EventBridgeHandler<
         : null,
       lat: aviso.lat,
       lng: aviso.lng,
-      ...(await terrenoDe(
-        aviso.expediente,
-        aviso.coordenadasUtm,
-        aviso.superficieM2,
-      )),
+      ...medido,
+      impacto: await impactoDe(
+        { ...aviso, expediente: aviso.expediente },
+        medido.terreno,
+      ),
       fechaPublicacion: aviso.fechaPublicacion,
       fechaLimite: aviso.fechaLimite,
       fechaLimiteAproximada: aviso.fechaLimiteAproximada,
@@ -160,4 +192,28 @@ async function recalculaTerreno() {
     else if (medido.terreno) medidos++;
   }
   console.log(`Terreno medido en ${medidos} de ${data.length} aviso(s)`);
+}
+
+async function recalculaImpacto() {
+  const { data, errors } = await client.models.Aviso.list({ limit: 1000 });
+  if (errors?.length) throw new Error(JSON.stringify(errors));
+  let explicados = 0;
+  for (const a of data) {
+    const impacto = await impactoDe(
+      { ...a, terreno: undefined },
+      typeof a.terreno === 'string' ? a.terreno : null,
+    );
+    if (!impacto) continue;
+    const r = await client.models.Aviso.update({
+      expediente: a.expediente,
+      impacto,
+    });
+    if (r.errors?.length)
+      console.error(
+        `No se pudo guardar ${a.expediente}:`,
+        JSON.stringify(r.errors),
+      );
+    else explicados++;
+  }
+  console.log(`Impacto explicado en ${explicados} de ${data.length} aviso(s)`);
 }
