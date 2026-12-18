@@ -42,14 +42,34 @@ export type CeldasArboles = {
   lat0: number;
   paso: number;
   corridas: number[];
+  /** Igual, para los árboles de la franja de alrededor (ver BORDE_M). */
+  borde?: number[];
 };
 
-export type Terreno = {
-  fuente: typeof FUENTE_TERRENO;
+type Cobertura = {
   hectareasMedidas: number;
   // Hectáreas por clase, solo las que aparecen, de mayor a menor.
   clases: { clase: string; hectareas: number }[];
 };
+
+export type Terreno = Cobertura & {
+  fuente: typeof FUENTE_TERRENO;
+  /**
+   * La franja de BORDE_M metros alrededor del terreno, fuera de él. No es
+   * una predicción: es lo que hay hoy en la distancia a la que el monte que
+   * queda junto a un desmonte suele resentirlo (efecto de borde).
+   */
+  alrededor?: Cobertura & { distanciaM: number };
+};
+
+/**
+ * Ancho de la franja de alrededor. En selvas tropicales, el monte que queda
+ * junto a un claro recibe más luz, viento, calor y sequedad, y pierde árboles
+ * grandes, hasta unos 100 m hacia adentro (Laurance et al. 2002, Conservation
+ * Biology 16: 605-618, el estudio más largo sobre fragmentos de selva). Se usa
+ * el valor de 100 m, el más citado, sin pretender que sea exacto para Yucatán.
+ */
+export const BORDE_M = 100;
 
 // Los mosaicos miden 3° × 3° y se nombran por su esquina suroeste.
 const PASO = 3;
@@ -76,9 +96,10 @@ function dentro(lng: number, lat: number, pol: [number, number][]) {
 }
 
 /**
- * Hectáreas de cada tipo de cobertura dentro del terreno. Devuelve null si el
- * polígono no es confiable. Lanza si WorldCover no responde: quien llama decide
- * (la ingesta guarda el aviso de todos modos, sin este dato).
+ * Hectáreas de cada tipo de cobertura dentro del terreno y en la franja de
+ * BORDE_M metros alrededor, más dónde están los árboles de cada parte. Devuelve
+ * null si el polígono no es confiable. Lanza si WorldCover no responde: quien
+ * llama decide qué hacer.
  */
 export async function coberturaDelTerreno(
   vertices: Vertice[] | null | undefined,
@@ -89,18 +110,56 @@ export async function coberturaDelTerreno(
 
   const lngs = pol.map((p) => p[0]);
   const lats = pol.map((p) => p[1]);
-  const [oeste, este] = [Math.min(...lngs), Math.max(...lngs)];
-  const [sur, norte] = [Math.min(...lats), Math.max(...lats)];
-  const latMedia = (sur + norte) / 2;
-  const m2PorPixel =
-    PIXEL * 111_320 * Math.cos((latMedia * Math.PI) / 180) * PIXEL * 110_574;
+  const latMedia = (Math.min(...lats) + Math.max(...lats)) / 2;
+  const mLng = 111_320 * Math.cos((latMedia * Math.PI) / 180); // m por grado
+  const mLat = 110_574;
+  const m2PorPixel = PIXEL * mLng * PIXEL * mLat;
+  // La caja del terreno más la franja de alrededor.
+  const margenLng = BORDE_M / mLng;
+  const margenLat = BORDE_M / mLat;
+  const oeste = Math.min(...lngs) - margenLng;
+  const este = Math.max(...lngs) + margenLng;
+  const sur = Math.min(...lats) - margenLat;
+  const norte = Math.max(...lats) + margenLat;
 
-  const m2 = new Map<number, number>();
+  // Lados del terreno en metros, para medir qué tan lejos queda cada cuadro.
+  const enM = ([x, y]: [number, number]) => [x * mLng, y * mLat];
+  const lados = pol.map((p, i) => [
+    ...enM(p),
+    ...enM(pol[(i + 1) % pol.length]),
+  ]);
+  const cerca = (lng: number, lat: number) => {
+    const [px, py] = enM([lng, lat]);
+    return lados.some(([ax, ay, bx, by]) => {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const u = Math.max(
+        0,
+        Math.min(
+          1,
+          ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1),
+        ),
+      );
+      return Math.hypot(ax + u * dx - px, ay + u * dy - py) <= BORDE_M;
+    });
+  };
+
+  const adentro = new Map<number, number>(); // clase → m²
+  const afuera = new Map<number, number>();
   // Celdas de árboles en una retícula común a todos los mosaicos (alineados
-  // a múltiplos de 3°), con origen en la esquina noroeste del terreno.
+  // a múltiplos de 3°), con origen en la esquina noroeste de la caja.
   const lng0 = Math.floor(oeste / PIXEL) * PIXEL;
   const lat0 = Math.ceil(norte / PIXEL) * PIXEL;
   const arboles = new Map<number, number[]>(); // fila → columnas
+  const arbolesBorde = new Map<number, number[]>();
+  const suma = (m: Map<number, number>, v: number) =>
+    m.set(v, (m.get(v) ?? 0) + m2PorPixel);
+  const anota = (m: Map<number, number[]>, lng: number, lat: number) => {
+    const fila = Math.round((lat0 - lat) / PIXEL - 0.5);
+    const col = Math.round((lng - lng0) / PIXEL - 0.5);
+    m.set(fila, [...(m.get(fila) ?? []), col]);
+  };
+
   // Un terreno puede caer en la orilla de dos o cuatro mosaicos (Mérida está
   // justo en el paralelo 21): se lee la parte que toca en cada uno.
   for (
@@ -129,22 +188,44 @@ export async function coberturaDelTerreno(
       for (let f = f0; f < f1; f++) {
         const lat = y0 - (f + 0.5) * PIXEL;
         for (let c = c0; c < c1; c++) {
-          if (!dentro(x0 + (c + 0.5) * PIXEL, lat, pol)) continue;
+          const lng = x0 + (c + 0.5) * PIXEL;
           const v = banda[(f - f0) * ancho + (c - c0)];
-          m2.set(v, (m2.get(v) ?? 0) + m2PorPixel);
-          if (CLASES[v] === 'arboles') {
-            const fila = Math.round((lat0 - lat) / PIXEL - 0.5);
-            const col = Math.round(
-              (x0 + (c + 0.5) * PIXEL - lng0) / PIXEL - 0.5,
-            );
-            arboles.set(fila, [...(arboles.get(fila) ?? []), col]);
+          if (dentro(lng, lat, pol)) {
+            suma(adentro, v);
+            if (CLASES[v] === 'arboles') anota(arboles, lng, lat);
+          } else if (cerca(lng, lat)) {
+            suma(afuera, v);
+            if (CLASES[v] === 'arboles') anota(arbolesBorde, lng, lat);
           }
         }
       }
     }
   }
 
-  const redondea = (n: number) => Math.round(n * 10) / 10;
+  const terreno = resumen(adentro);
+  // Sin un solo píxel medido algo salió mal (fuera del mosaico, polígono
+  // raro): mejor ningún dato que un terreno "vacío".
+  if (!terreno) return null;
+  const alrededor = resumen(afuera);
+  return {
+    terreno: {
+      fuente: FUENTE_TERRENO,
+      ...terreno,
+      ...(alrededor && { alrededor: { distanciaM: BORDE_M, ...alrededor } }),
+    },
+    celdas: {
+      lng0,
+      lat0,
+      paso: PIXEL,
+      corridas: corridas(arboles),
+      borde: corridas(arbolesBorde),
+    },
+  };
+}
+
+const redondea = (n: number) => Math.round(n * 10) / 10;
+
+function resumen(m2: Map<number, number>): Cobertura | null {
   const clases = [...m2]
     .filter(([v]) => CLASES[v])
     .map(([v, area]) => ({
@@ -153,27 +234,26 @@ export async function coberturaDelTerreno(
     }))
     .filter((c) => c.hectareas > 0)
     .sort((a, b) => b.hectareas - a.hectareas);
-  // Sin un solo píxel medido algo salió mal (fuera del mosaico, polígono
-  // raro): mejor ningún dato que un terreno "vacío".
   if (!clases.length) return null;
-  const corridas: number[] = [];
-  for (const [fila, cols] of [...arboles].sort((a, b) => a[0] - b[0])) {
+  return {
+    hectareasMedidas: redondea(
+      [...m2.values()].reduce((s, a) => s + a, 0) / 10_000,
+    ),
+    clases,
+  };
+}
+
+/** Columnas por fila → corridas planas [fila, columna, largo, …]. */
+function corridas(filas: Map<number, number[]>) {
+  const r: number[] = [];
+  for (const [fila, cols] of [...filas].sort((a, b) => a[0] - b[0])) {
     cols.sort((a, b) => a - b);
     let inicio = cols[0];
     for (let i = 1; i <= cols.length; i++) {
       if (cols[i] === cols[i - 1] + 1) continue;
-      corridas.push(fila, inicio, cols[i - 1] - inicio + 1);
+      r.push(fila, inicio, cols[i - 1] - inicio + 1);
       inicio = cols[i];
     }
   }
-  return {
-    terreno: {
-      fuente: FUENTE_TERRENO,
-      hectareasMedidas: redondea(
-        [...m2.values()].reduce((s, a) => s + a, 0) / 10_000,
-      ),
-      clases,
-    },
-    celdas: { lng0, lat0, paso: PIXEL, corridas },
-  };
+  return r;
 }

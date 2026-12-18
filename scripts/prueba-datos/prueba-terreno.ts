@@ -4,8 +4,11 @@
  *
  *   npx tsx scripts/prueba-datos/prueba-terreno.ts
  */
-import { coberturaDelTerreno } from '../../amplify/shared/terreno';
-import type { Vertice } from '../../amplify/shared/coordenadas';
+import { BORDE_M, coberturaDelTerreno } from '../../amplify/shared/terreno';
+import {
+  poligonoEnLatLng,
+  type Vertice,
+} from '../../amplify/shared/coordenadas';
 
 const v = (pares: number[][]): Vertice[] => pares.map(([x, y]) => ({ x, y }));
 
@@ -49,9 +52,31 @@ for (const caso of CASOS) {
     Math.cos((21.09 * Math.PI) / 180);
   const haCeldas = Math.round((celdas * m2Celda) / 1000) / 10;
   const arboles = t?.clases.find((c) => c.clase === 'arboles')?.hectareas ?? 0;
+  // La franja de 100 m: su área debe ser la de una banda alrededor del
+  // polígono (perímetro × 100 m + las esquinas redondeadas, π × 100²).
+  const pol = poligonoEnLatLng(caso.vertices, caso.superficieM2)!;
+  const mLng = 111_320 * Math.cos((21.09 * Math.PI) / 180);
+  const perimetro = pol.reduce((s, [x, y], i) => {
+    const [x2, y2] = pol[(i + 1) % pol.length];
+    return s + Math.hypot((x2 - x) * mLng, (y2 - y) * 110_574);
+  }, 0);
+  const haBanda = (perimetro * BORDE_M + Math.PI * BORDE_M ** 2) / 10_000;
+  const banda = t?.alrededor?.hectareasMedidas ?? 0;
+  const celdasBorde = (r?.celdas.borde ?? [])
+    .filter((_, i) => i % 3 === 2)
+    .reduce((s, n) => s + n, 0);
+  const haCeldasBorde = Math.round((celdasBorde * m2Celda) / 1000) / 10;
+  const arbolesBorde =
+    t?.alrededor?.clases.find((c) => c.clase === 'arboles')?.hectareas ?? 0;
+  console.log(
+    `  franja de ${BORDE_M} m: ${banda} ha medidas (esperado ≈ ${haBanda.toFixed(1)}), ` +
+      `${arbolesBorde} ha de árboles, celdas 3D ${haCeldasBorde} ha`,
+  );
   const bien =
     Math.abs(arboles - caso.arboles) <= 1 &&
-    Math.abs(haCeldas - arboles) <= 0.2;
+    Math.abs(haCeldas - arboles) <= 0.2 &&
+    Math.abs(banda - haBanda) / haBanda < 0.05 &&
+    Math.abs(haCeldasBorde - arbolesBorde) <= 0.2;
   if (!bien) fallas++;
   console.log(
     `${bien ? '✓' : '✗'} ${caso.nombre}: ${arboles} ha de árboles (esperado ${caso.arboles}), celdas 3D ${haCeldas} ha; ` +
