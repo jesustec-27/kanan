@@ -77,6 +77,33 @@ justo lo que la gente necesita para escribir una observación con datos.
 - Los conteos de cenotes están incompletos: "el cenote registrado más cercano",
   nunca "no hay cenotes".
 
+## Resultado de la prueba (17 dic 2026)
+
+Se leyó solo la ventana de cada polígono en WorldCover 2021 y en Hansen GFC
+v1.12, por HTTP: **3.8 MB en total** para los dos avisos (cabe de sobra en
+una Lambda).
+
+| | Tágora, Conkal (017/2026) | Granja avícola, Samahil (MIA-043/2026) |
+| --- | --- | --- |
+| Área del polígono vs. la que declara el aviso | 50.0 ha / 50.0 ha | 224.2 ha / 224.1 ha |
+| Árboles hoy (WorldCover 2021) | 35.4 ha (71 %) | 187.6 ha (84 %) |
+| Otras coberturas | pastizal 11.3 ha, construido 2.8 ha | construido 28.7 ha, pastizal 6.6 ha |
+| Cobertura arbórea perdida 2001-2024 (Hansen) | 26.6 ha, sobre todo en 2009 y 2016 | 4.9 ha |
+
+Lo que se aprende:
+
+- **Los vértices del aviso son confiables:** el área calculada coincide con la
+  declarada en los dos casos. El polígono sirve como base.
+- Tágora perdió árboles en 2009 y 2016 y en 2021 vuelve a tener 71 %: es
+  vegetación que volvió a crecer (secundaria). Hay que decirlo así, no "selva
+  intacta".
+- Samahil es la **operación** de una granja que ya existe: las 28.7 ha
+  "construidas" son probablemente las naves. Lo que está en juego es sobre todo
+  el agua (Anillo de Cenotes), no el desmonte.
+- La librería avisó un error de decodificación en un mosaico de Hansen al leer
+  Samahil: el dato de Hansen de ese aviso hay que repetirlo antes de mostrarlo.
+- Falta la comparación a ojo contra la imagen de satélite.
+
 ## Orden propuesto
 
 1. **Ya, sin datos nuevos:** polígono sobre satélite en la ficha y "otros
