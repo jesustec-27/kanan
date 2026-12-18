@@ -254,6 +254,11 @@ function Ficha({
   onCerrar: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Al cerrar, `aviso` pasa a undefined de inmediato, pero la ficha tarda
+  // 180 ms en bajar: se sigue mostrando el último para no bajar una hoja vacía.
+  const [mostrado, setMostrado] = useState(aviso);
+  if (aviso && aviso !== mostrado) setMostrado(aviso);
+  const a = aviso ?? mostrado;
   useEffect(() => {
     const d = ref.current!;
     if (aviso && !d.open) d.showModal();
@@ -267,33 +272,31 @@ function Ficha({
       onClose={onCerrar}
       aria-labelledby="ficha-titulo"
     >
-      {aviso && (
+      {a && (
         <>
           <button type="button" className="cerrar" onClick={onCerrar}>
             Cerrar
           </button>
-          <p className="ficha-tipo">
-            {capital(aviso.tipoProyecto ?? 'Proyecto')}
-          </p>
-          <h2 id="ficha-titulo">{aviso.nombreProyecto ?? titulo(aviso)}</h2>
-          <p className="ficha-lugar">{lugar(aviso)}</p>
+          <p className="ficha-tipo">{capital(a.tipoProyecto ?? 'Proyecto')}</p>
+          <h2 id="ficha-titulo">{a.nombreProyecto ?? titulo(a)}</h2>
+          <p className="ficha-lugar">{lugar(a)}</p>
 
-          <div className="plazo" data-urgencia={aviso.urgencia}>
-            {aviso.urgencia === 'cerrado' ? (
+          <div className="plazo" data-urgencia={a.urgencia}>
+            {a.urgencia === 'cerrado' ? (
               <p className="plazo-frase">
-                La consulta cerró el {fechaLarga(aviso.fechaLimite)}.
+                La consulta cerró el {fechaLarga(a.fechaLimite)}.
               </p>
             ) : (
               <>
-                <p className="plazo-numero">{aviso.dias}</p>
+                <p className="plazo-numero">{a.dias}</p>
                 <p className="plazo-frase">
-                  {aviso.dias === 1
+                  {a.dias === 1
                     ? 'Hoy es el último día hábil para revisarlo.'
-                    : `días hábiles para revisarlo. Vence el ${fechaLarga(aviso.fechaLimite)}.`}
+                    : `días hábiles para revisarlo. Vence el ${fechaLarga(a.fechaLimite)}.`}
                 </p>
               </>
             )}
-            {aviso.fechaLimiteAproximada && (
+            {a.fechaLimiteAproximada && (
               <p className="nota">
                 Fecha aproximada: el calendario oficial de días inhábiles de ese
                 año aún no se publica. Podría vencer uno o dos días después,
@@ -302,13 +305,13 @@ function Ficha({
             )}
           </div>
 
-          {aviso.urgencia !== 'cerrado' && (
+          {a.urgencia !== 'cerrado' && (
             <section className="ficha-bloque">
               <h3>Cómo revisarlo</h3>
               <p>
                 En persona, en la Secretaría de Desarrollo Sustentable:{' '}
                 {SDS.direccion}. Pide la Manifestación de Impacto Ambiental del
-                expediente <strong>{aviso.expediente}</strong>.
+                expediente <strong>{a.expediente}</strong>.
               </p>
               <p>
                 Antes de ir, confirma el horario al{' '}
@@ -321,32 +324,30 @@ function Ficha({
           )}
 
           <dl className="datos">
-            {aviso.promovente && (
+            {a.promovente && (
               <>
                 <dt>Quién lo promueve</dt>
-                <dd>{aviso.promovente}</dd>
+                <dd>{a.promovente}</dd>
               </>
             )}
-            {aviso.superficieM2 != null && (
+            {a.superficieM2 != null && (
               <>
                 <dt>Superficie</dt>
-                <dd>{superficie(aviso.superficieM2)}</dd>
+                <dd>{superficie(a.superficieM2)}</dd>
               </>
             )}
             <dt>Expediente</dt>
-            <dd>{aviso.expediente}</dd>
+            <dd>{a.expediente}</dd>
             <dt>Publicado</dt>
-            <dd>{fechaLarga(aviso.fechaPublicacion)}</dd>
+            <dd>{fechaLarga(a.fechaPublicacion)}</dd>
           </dl>
 
-          {aviso.descripcion && (
-            <p className="descripcion">{aviso.descripcion}</p>
-          )}
+          {a.descripcion && <p className="descripcion">{a.descripcion}</p>}
 
           <div className="acciones">
             <a
               className="boton boton-whatsapp"
-              href={ligaWhatsApp(aviso)}
+              href={ligaWhatsApp(a)}
               target="_blank"
               rel="noopener"
             >
@@ -354,18 +355,18 @@ function Ficha({
             </a>
             <a
               className="boton boton-secundario"
-              href={`${aviso.pdfUrl}#page=${aviso.pagina}`}
+              href={`${a.pdfUrl}#page=${a.pagina}`}
               target="_blank"
               rel="noopener"
             >
-              Ver el aviso original (página {aviso.pagina})
+              Ver el aviso original (página {a.pagina})
             </a>
           </div>
 
           <p className="advertencia">
             Información extraída automáticamente; verifica en el documento
             oficial.
-            {aviso.estado !== 'publicado' &&
+            {a.estado !== 'publicado' &&
               ' Este aviso aún no lo revisa una persona.'}
           </p>
         </>

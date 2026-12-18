@@ -86,7 +86,7 @@ export default function Mapa({ region, llave, puntos, onElegir }: Props) {
       );
       m.on('mouseleave', 'avisos', () => (m.getCanvas().style.cursor = ''));
       mapa.current = m;
-      pinta(m, ultimos.current);
+      pinta(m, ultimos.current, false);
     });
     return () => {
       m.remove();
@@ -96,7 +96,7 @@ export default function Mapa({ region, llave, puntos, onElegir }: Props) {
   }, [region, llave]);
 
   useEffect(() => {
-    if (mapa.current) pinta(mapa.current, puntos);
+    if (mapa.current) pinta(mapa.current, puntos, true);
   }, [puntos]);
 
   return (
@@ -111,14 +111,16 @@ export default function Mapa({ region, llave, puntos, onElegir }: Props) {
 
 // Pinta los puntos y encuadra el mapa en ellos: al cargar y al filtrar por
 // municipio, para que no se amontonen en Mérida a la escala del estado.
-function pinta(m: MapaGL, puntos: Punto[]) {
+function pinta(m: MapaGL, puntos: Punto[], animar: boolean) {
   (m.getSource('avisos') as GeoJSONSource | undefined)?.setData(
     geojson(puntos),
   );
   if (!puntos.length) return;
   const caja = new LngLatBounds();
   for (const p of puntos) caja.extend([p.lng, p.lat]);
-  m.fitBounds(caja, { padding: 48, maxZoom: 12, duration: 0 });
+  // Al filtrar, el mapa vuela al municipio en vez de saltar. MapLibre omite la
+  // animación por su cuenta si el teléfono pide reducir movimiento.
+  m.fitBounds(caja, { padding: 48, maxZoom: 12, duration: animar ? 700 : 0 });
 }
 
 function geojson(puntos: Punto[]): Parameters<GeoJSONSource['setData']>[0] {

@@ -297,6 +297,8 @@ select {
   background: var(--papel);
   border: 0;
   border-radius: 1rem 1rem 0 0;
+  /* Desde dónde entra y hacia dónde sale: en celular, desde el borde de abajo. */
+  --fuera: translateY(100%);
 }
 
 .ficha::backdrop {
@@ -308,6 +310,7 @@ select {
     margin: auto;
     max-height: 90dvh;
     border-radius: 1rem;
+    --fuera: translateY(1.5rem);
   }
 }
 
@@ -424,15 +427,64 @@ select {
   border-radius: 0.4rem;
 }
 
+/*
+ * Movimiento (tesis aprobada el 17 dic): solo explica qué cambió.
+ * La ficha sube como hoja (260 ms, frena suave) y baja más rápido al cerrar
+ * (180 ms): la salida siempre es más discreta que la entrada. allow-discrete
+ * deja que display y overlay esperen a que termine la salida.
+ * Con "reducir movimiento" no se define ninguna transición: todo es instantáneo.
+ */
 @media (prefers-reduced-motion: no-preference) {
-  .ficha[open] {
-    animation: sube 0.22s ease-out;
+  .ficha,
+  .ficha::backdrop {
+    transition:
+      transform 180ms cubic-bezier(0.4, 0, 1, 1),
+      opacity 180ms ease-in,
+      background-color 180ms ease-in,
+      display 180ms allow-discrete,
+      overlay 180ms allow-discrete;
   }
-}
 
-@keyframes sube {
-  from {
-    transform: translateY(1.5rem);
+  .ficha:not([open]) {
+    transform: var(--fuera);
     opacity: 0;
+  }
+
+  .ficha:not([open])::backdrop {
+    background-color: transparent;
+  }
+
+  .ficha[open] {
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 200ms ease-out,
+      display 260ms allow-discrete,
+      overlay 260ms allow-discrete;
+
+    @starting-style {
+      transform: var(--fuera);
+      opacity: 0;
+    }
+  }
+
+  .ficha[open]::backdrop {
+    transition: background-color 260ms ease-out;
+
+    @starting-style {
+      background-color: transparent;
+    }
+  }
+
+  /* Al tocar, el aviso o el botón se hunde: confirma que el toque llegó. */
+  .aviso,
+  .boton,
+  .cerrar {
+    transition: transform 90ms ease-out;
+  }
+
+  .aviso:active,
+  .boton:active,
+  .cerrar:active {
+    transform: scale(0.98);
   }
 }
