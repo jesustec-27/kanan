@@ -23,8 +23,10 @@ import {
   BedrockRuntimeClient,
   ConverseCommand,
 } from '@aws-sdk/client-bedrock-runtime';
-import proj4 from 'proj4';
+import { centroEnLatLng, type Vertice } from './coordenadas';
 import { fechaLimiteHabil } from './dias-inhabiles';
+
+export { centroEnLatLng, type Vertice };
 
 const REGION = process.env.AWS_REGION ?? 'us-east-1';
 export const MODELO_BEDROCK =
@@ -33,13 +35,8 @@ export const MODELO_BEDROCK =
 // Singular con un aviso, plural cuando la edición trae varios.
 const RENGLON_SDS = /SE OTORGAN? PLAZOS? PARA CONSULTAS? P[ÚU]BLICAS?/i;
 
-// Yucatán cae en la zona UTM 16 norte.
-const UTM16N = '+proj=utm +zone=16 +datum=WGS84 +units=m +no_defs';
-
 const textract = new TextractClient({ region: REGION });
 const bedrock = new BedrockRuntimeClient({ region: REGION });
-
-export type Vertice = { x: number; y: number };
 
 export type AvisoExtraido = {
   paginaInicio?: number;
@@ -237,109 +234,6 @@ function limpia(aviso: AvisoExtraido): AvisoExtraido {
     salida.tablajes = limpios.length ? limpios : null;
   }
   return salida;
-}
-
-/**
- * Rango de la zona UTM 16N dentro de Yucatán. Las dos franjas no se traslapan,
- * así que sirven para saber si un número es coordenada este o norte, y para
- * reconocer cuándo el OCR movió el punto decimal.
- */
-const ESTE_MIN = 150_000;
-const ESTE_MAX = 500_000;
-const NORTE_MIN = 2_150_000;
-const NORTE_MAX = 2_460_000;
-
-const esEste = (v: number) => v >= ESTE_MIN && v <= ESTE_MAX;
-const esNorte = (v: number) => v >= NORTE_MIN && v <= NORTE_MAX;
-
-/**
- * Pares de escalas a probar, del ajuste más pequeño al más grande: primero sin
- * tocar nada, y solo después moviendo el punto decimal.
- */
-const PARES: [number, number][] = (() => {
-  const escalas = [1, 10, 100, 1000, 0.1, 0.01, 0.001];
-  const distorsion = (f: number) => Math.abs(Math.log10(f));
-  return escalas
-    .flatMap((fa) => escalas.map((fb) => [fa, fb] as [number, number]))
-    .sort(
-      (a, b) =>
-        distorsion(a[0]) +
-        distorsion(a[1]) -
-        (distorsion(b[0]) + distorsion(b[1])),
-    );
-})();
-
-/**
- * Acomoda un par de números a coordenadas creíbles.
- *
- * Los avisos escriben las coordenadas con coma de miles ("221,993.18") y el OCR
- * las devuelve de cuatro maneras distintas, todas vistas en avisos reales:
- *  - bien: 221993.18;
- *  - la coma se vuelve punto decimal: 221.99318;
- *  - el punto decimal desaparece: 23885268 por 238852.68;
- *  - las columnas vienen al revés, con la coordenada norte en X.
- *
- * El orden en que se prueba importa. Un mismo par admite a veces dos lecturas
- * válidas, una de ellas con las columnas invertidas: 23885268 dividido entre 10
- * parece coordenada norte, y entonces el par entero se lee al revés y el punto
- * sale 56 km más al norte. Por eso primero se agota el orden normal de las
- * columnas, con el ajuste de escala más pequeño, y solo si ninguno cuadra se
- * considera que vienen invertidas.
- */
-function acomodaVertice(a: number, b: number): Vertice | null {
-  for (const [fa, fb] of PARES) {
-    const x = a * fa;
-    const y = b * fb;
-    if (esEste(x) && esNorte(y)) return { x, y };
-  }
-  for (const [fa, fb] of PARES) {
-    const x = a * fa;
-    const y = b * fb;
-    if (esEste(y) && esNorte(x)) return { x: y, y: x };
-  }
-  return null;
-}
-
-const mediana = (valores: number[]) => {
-  const orden = [...valores].sort((a, b) => a - b);
-  const medio = Math.floor(orden.length / 2);
-  return orden.length % 2
-    ? orden[medio]
-    : (orden[medio - 1] + orden[medio]) / 2;
-};
-
-/**
- * Centro del proyecto en latitud y longitud, a partir de los vértices UTM.
- *
- * Se usa la mediana y no el promedio porque un solo vértice con un dígito de
- * más (2205434 por 225434, visto en un aviso real) arrastra el promedio
- * kilómetros. Devuelve null si no queda ningún vértice utilizable: sin
- * ubicación, el aviso se marca para revisión a mano en vez de inventar un punto.
- */
-export function centroEnLatLng(vertices: Vertice[] | null | undefined) {
-  const buenos: Vertice[] = [];
-  for (const v of vertices ?? []) {
-    if (!Number.isFinite(v?.x) || !Number.isFinite(v?.y)) continue;
-    const acomodado = acomodaVertice(v.x, v.y);
-    if (acomodado) buenos.push(acomodado);
-  }
-  if (!buenos.length) return null;
-
-  const [lng, lat] = proj4(UTM16N, 'WGS84', [
-    mediana(buenos.map((v) => v.x)),
-    mediana(buenos.map((v) => v.y)),
-  ]);
-
-  // Caja de Yucatán con margen, por si algo se coló.
-  const dentro = lat > 19.5 && lat < 22.0 && lng > -90.5 && lng < -87.4;
-  return dentro
-    ? {
-        lat,
-        lng,
-        verticesUsados: buenos.length,
-        verticesTotales: (vertices ?? []).length,
-      }
-    : null;
 }
 
 export type AvisoDelDia = AvisoExtraido & {

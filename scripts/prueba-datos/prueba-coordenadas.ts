@@ -6,8 +6,9 @@
  */
 import {
   centroEnLatLng,
+  poligonoEnLatLng,
   type Vertice,
-} from '../../amplify/shared/diario-oficial';
+} from '../../amplify/shared/coordenadas';
 
 const v = (x: number, y: number): Vertice => ({ x, y });
 
@@ -139,7 +140,69 @@ for (const caso of casos) {
   );
 }
 
+// El polígono de Tágora (Conkal, 017/2026) mide 50 ha según el aviso. Se le
+// agrega un vértice a 20 km, como los que deja el OCR, que debe descartarse.
+const TAGORA = [
+  [240589.376, 2335344.459],
+  [240584.567, 2335222.919],
+  [240735.723, 2335146.61],
+  [240654.936, 2334996.589],
+  [240528.208, 2335024.899],
+  [240490.699, 2334930.471],
+  [240656.45, 2334672.7],
+  [240769.399, 2334497.234],
+  [240871.392, 2334338.781],
+  [240956.097, 2334207.158],
+  [241129.06, 2333938.391],
+  [241257.644, 2333738.579],
+  [241306.441, 2333662.748],
+  [241427.543, 2333729.98],
+  [240711.767, 2335529.698],
+].map(([x, y]) => v(x, y));
+const anillo = poligonoEnLatLng([...TAGORA, v(260000, 2335000)], 500_000);
+// Área aproximada en hectáreas a partir de lng/lat (suficiente a esta escala).
+const hectareas = (a: [number, number][]) => {
+  const lat0 = (a[0][1] * Math.PI) / 180;
+  const p = a.map(([lng, lat]) => [
+    lng * 111_320 * Math.cos(lat0),
+    lat * 110_574,
+  ]);
+  let s = 0;
+  for (let i = 0; i < p.length; i++) {
+    const [x1, y1] = p[i];
+    const [x2, y2] = p[(i + 1) % p.length];
+    s += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(s / 2) / 10_000;
+};
+const haTagora = anillo ? hectareas(anillo) : 0;
+const poligonoBien = anillo?.length === 15 && Math.abs(haTagora - 50) < 1;
+if (!poligonoBien) fallas++;
 console.log(
-  fallas ? `\n${fallas} caso(s) mal.` : '\nLos 8 casos salen donde deben.',
+  `${poligonoBien ? '✓' : '✗'} polígono de Tágora: ${anillo?.length ?? 0} vértices, ${haTagora.toFixed(1)} ha (el aviso dice 50)`,
+);
+const sinPoligono = poligonoEnLatLng(
+  [v(240589, 2335344), v(240584, 2335222)],
+  500_000,
+);
+if (sinPoligono !== null) fallas++;
+console.log(
+  `${sinPoligono === null ? '✓' : '✗'} con dos vértices no hay polígono → null`,
+);
+
+// Mismos vértices, pero el aviso declara el doble: algo se leyó mal.
+const noCuadra = poligonoEnLatLng(TAGORA, 1_000_000);
+if (noCuadra !== null) fallas++;
+console.log(
+  `${noCuadra === null ? '✓' : '✗'} área que no cuadra con la del aviso → null`,
+);
+const sinSuperficie = poligonoEnLatLng(TAGORA, null);
+if (sinSuperficie !== null) fallas++;
+console.log(
+  `${sinSuperficie === null ? '✓' : '✗'} sin superficie declarada → null`,
+);
+
+console.log(
+  fallas ? `\n${fallas} caso(s) mal.` : '\nLos 12 casos salen donde deben.',
 );
 process.exit(fallas ? 1 : 0);
