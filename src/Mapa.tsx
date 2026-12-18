@@ -103,6 +103,11 @@ export default function Mapa({
       container: contenedor.current!,
       style: `https://maps.geo.${region}.amazonaws.com/v2/styles/${satelite ? 'Hybrid' : 'Monochrome'}/descriptor?key=${llave}&color-scheme=Light`,
       bounds: YUCATAN,
+      // Solo Yucatán: sin esto se podía alejar hasta ver el mundo entero.
+      maxBounds: [
+        [-92.2, 18.6],
+        [-85.8, 22.6],
+      ],
       attributionControl: { compact: true },
     });
     let dibujado = false;
