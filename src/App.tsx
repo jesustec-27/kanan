@@ -267,7 +267,10 @@ export default function App() {
     setAbierto(exp);
     const url = new URL(location.href);
     url.searchParams.set('aviso', exp);
-    history.pushState({ ficha: true }, '', url);
+    // De una ficha a otra se reemplaza: «Todos los proyectos» (y el botón
+    // atrás del teléfono) regresan a la lista, no a la ficha anterior.
+    if (history.state?.ficha) history.replaceState({ ficha: true }, '', url);
+    else history.pushState({ ficha: true }, '', url);
   }, []);
 
   const cerrar = useCallback(() => {
@@ -786,11 +789,7 @@ function Ficha({
             </p>
             <Linea aviso={a} grande />
             {a.fechaLimiteAproximada && (
-              <p className="widget-nota">
-                {federal(a)
-                  ? 'Fecha aproximada: se cuenta con el calendario del Estado y Semarnat puede tener otros días inhábiles. Entrega tu solicitud antes si puedes.'
-                  : 'Fecha aproximada: el calendario oficial de días inhábiles de ese año aún no se publica. Podría vencer uno o dos días después, nunca antes.'}
-              </p>
+              <p className="widget-nota">Fecha aproximada</p>
             )}
           </section>
 
@@ -939,11 +938,6 @@ function Huella({ medicion: t }: { medicion: Medicion | null | undefined }) {
           </li>
         )}
       </ul>
-      <p className="widget-nota">
-        Estimación con imágenes de satélite, no una predicción oficial. El aviso
-        no dice cuánto se desmontará: eso viene en la Manifestación de Impacto
-        Ambiental.
-      </p>
     </section>
   );
 }
@@ -995,11 +989,6 @@ function Gravedad({
           <li key={r}>{r}</li>
         ))}
       </ul>
-      {imp && (
-        <p className="widget-nota">
-          Explicación redactada con IA a partir del aviso; no es un dictamen.
-        </p>
-      )}
     </section>
   );
 }
@@ -1019,10 +1008,6 @@ function Preguntas({ aviso: a }: { aviso: AvisoBD }) {
           </li>
         ))}
       </ul>
-      <p className="widget-nota">
-        Sugeridas por IA a partir del aviso. La MIA es el estudio que el
-        promovente entrega; sus capítulos pueden llamarse un poco distinto.
-      </p>
     </section>
   );
 }
@@ -1070,10 +1055,6 @@ function CenotesCerca({ aviso: a }: { aviso: AvisoBD }) {
           ))}
         </ul>
       )}
-      <p className="widget-nota">
-        Según el {c.fuente.nombre} ({c.fuente.anio}), que registra 1,369 de los
-        miles de cenotes de Yucatán: puede haber más.
-      </p>
     </section>
   );
 }
@@ -1151,10 +1132,6 @@ function Cobertura({
           </li>
         ))}
       </ul>
-      <p className="widget-nota">
-        Satélite {t.fuente.nombre} {t.fuente.anio}, cuadros de{' '}
-        {t.fuente.resolucionM} m.
-      </p>
     </section>
   );
 }
@@ -1231,12 +1208,6 @@ function Zona({ aviso: a }: { aviso: AvisoBD }) {
         </p>
       )}
       <Cobertura medicion={e} enZona />
-      <p className="widget-nota">
-        Satélite {e.fuente.nombre} {e.fuente.anio}, en un círculo de{' '}
-        {km(e.radioM)} alrededor del centro de{' '}
-        {e.sobre === 'localidad' ? 'la localidad' : 'la cabecera municipal'}: el
-        terreno exacto no se publica.
-      </p>
     </section>
   );
 }
@@ -1292,10 +1263,6 @@ function PedirConsulta({ aviso: a }: { aviso: Aviso }) {
           Mérida, antes del {fechaLarga(a.fechaLimite)}.
         </li>
       </ol>
-      <p className="widget-nota">
-        Reglamento de la LGEEPA en materia de impacto ambiental, artículo 40.
-        Confirma la dirección y el horario con Semarnat antes de ir.
-      </p>
     </section>
   );
 }

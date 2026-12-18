@@ -39,7 +39,8 @@ muestra: _"Información extraída automáticamente; verifica en el documento ofi
   mismo en una franja de 100 m alrededor: hasta esa distancia, el monte junto a un claro
   pierde árboles grandes y humedad (efecto de borde; Laurance et al. 2002, _Conservation
   Biology_ 16: 605-618). «Árboles» incluye monte que volvió a crecer: el satélite no
-  distingue selva madura de vegetación joven. Es una estimación, no una predicción.
+  distingue selva madura de vegetación joven. Es una estimación, no una predicción: el
+  aviso no dice cuánto se desmontará; eso viene en la Manifestación de Impacto Ambiental.
 - **Nivel de impacto** (bajo, medio, alto, muy alto). No lo pone la IA: reglas fijas en
   [`amplify/shared/impacto.ts`](amplify/shared/impacto.ts). Suma puntos por el tipo de
   proyecto (0 a 2), el tamaño (1 desde 10 ha, 2 desde 50 ha), los árboles en juego (1
@@ -47,7 +48,19 @@ muestra: _"Información extraída automáticamente; verifica en el documento ofi
   medio, 4-5 alto y 6 o más muy alto. Son criterios del proyecto, no una norma oficial.
 - **Explicación y preguntas para la MIA.** Las redacta Amazon Bedrock (Nova Lite) con los
   datos del aviso, lo medido y una lista de hechos por tipo de proyecto escrita a mano;
-  tiene prohibido inventar cifras o lugares. La ficha dice que es texto de IA.
+  tiene prohibido inventar cifras o lugares. Son texto de IA, no un dictamen.
+- **Cenotes cerca.** Cenotes del _Cenote Atlas_ (2026, Zenodo
+  10.5281/zenodo.19715058, licencia ODbL), que registra 1,369 de los miles de cenotes
+  de Yucatán: puede haber más de los que se muestran.
+- **Proyectos federales (Gaceta Ecológica de Semarnat).** La gaceta no publica
+  coordenadas: el punto va al centro de la localidad que menciona o, si no, de la
+  cabecera municipal, y en el mapa se dibuja un círculo con el área del predio. Primero
+  se muestra el desmonte que la gaceta declara (cambio de uso de suelo forestal); si no
+  lo dice, se estima: superficie del predio × parte arbolada de lo no construido en un
+  círculo de 2 km (5 km si solo se sabe el municipio), según WorldCover. Esa estimación
+  no sube el nivel de impacto. El plazo para pedir la consulta pública es de 10 días
+  (Reglamento de la LGEEPA en materia de impacto ambiental, art. 40) y se cuenta con el
+  calendario del Estado, por eso se marca como aproximado.
 
 ## Cómo correrlo
 

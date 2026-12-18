@@ -16,7 +16,7 @@ import { poligonoEnLatLng } from '../amplify/shared/coordenadas';
 import type { Urgencia } from './plazo';
 import { albarrada, arboles, VACIO } from './terreno3d';
 import type { Cenotes } from '../amplify/shared/cenotes';
-import type { CeldasArboles, Entorno } from '../amplify/shared/terreno';
+import type { CeldasArboles } from '../amplify/shared/terreno';
 import { leeJson } from './leeJson';
 
 export type Punto = {
@@ -189,8 +189,15 @@ export default function Mapa({
         },
       });
       // Cenotes conocidos del terreno enfocado (amplify/shared/cenotes.ts).
-      // Zona aproximada de un proyecto federal: su terreno no se publica.
+      // Predio de un proyecto federal: del tamaño que dice la gaceta, en su
+      // lugar aproximado (su terreno no se publica).
       m.addSource('zona', { type: 'geojson', data: VACIO });
+      m.addLayer({
+        id: 'zona-relleno',
+        type: 'fill',
+        source: 'zona',
+        paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.15 },
+      });
       m.addLayer({
         id: 'zona',
         type: 'line',
@@ -207,7 +214,7 @@ export default function Mapa({
         source: 'zona',
         layout: {
           'symbol-placement': 'line',
-          'text-field': 'Zona aproximada',
+          'text-field': 'Tamaño del predio, lugar aproximado',
           'text-size': 13,
         },
         paint: {
@@ -331,16 +338,20 @@ export default function Mapa({
       'avisos',
       f && anillo ? ['!=', ['get', 'expediente'], f.expediente] : null,
     );
+    const federal =
+      f?.fuente === 'gaceta_semarnat' && f.lat != null && f.lng != null;
+    // Un círculo con el área del predio: da idea de su tamaño real. Sin
+    // superficie no se dibuja nada, solo el punto.
     const zona =
-      f?.fuente === 'gaceta_semarnat' && f.lat != null && f.lng != null
-        ? circulo(f.lng, f.lat, leeJson<Entorno>(f.entorno)?.radioM ?? 5000)
+      federal && f.superficieM2
+        ? circulo(f.lng!, f.lat!, Math.sqrt(f.superficieM2 / Math.PI))
         : null;
     fuente('zona').setData(
       zona
         ? {
             type: 'Feature',
             properties: {},
-            geometry: { type: 'LineString', coordinates: zona },
+            geometry: { type: 'Polygon', coordinates: [zona] },
           }
         : VACIO,
     );
@@ -349,16 +360,17 @@ export default function Mapa({
       pinta(m, ultimos.current, true);
       return;
     }
-    if (zona) {
-      // Federal: se ve la zona entera, no un acercamiento a un terreno.
+    if (federal) {
+      // Se ve el predio con algo de su alrededor (al menos 600 m).
       fuente('albarrada').setData(VACIO);
       const caja = new LngLatBounds();
-      for (const p of zona) caja.extend(p);
+      for (const p of zona ?? []) caja.extend(p);
+      for (const p of circulo(f.lng!, f.lat!, 600)) caja.extend(p);
       const camara = m.cameraForBounds(caja, {
         padding: { top: 60, bottom: 60, left: 60, right: 60 },
         bearing: -15,
         pitch: 45,
-        maxZoom: 14,
+        maxZoom: 16,
       });
       if (camara) m.flyTo({ ...camara, pitch: 45, duration: 2000 });
       return;
