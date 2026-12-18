@@ -114,12 +114,15 @@ Meta: que cada mañana los avisos nuevos lleguen solos a la base de datos. Cuent
 
 Meta: que una persona entre y entienda en 10 segundos qué está en consulta cerca de ella.
 
-- [ ] Ubicación aproximada: tabla de municipios y localidades de Yucatán (catálogo de INEGI) con sus coordenadas.
-- [ ] Mapa (MapLibre con Amazon Location Service) con un punto por aviso, en color según los días que quedan.
-- [ ] Ficha de cada proyecto: qué es, dónde, cuántos días quedan, dónde y en qué horario consultar la MIA, y la liga al aviso original.
-- [ ] Botón "Compartir por WhatsApp" con mensaje listo para reenviar (liga `wa.me`, sin costo).
-- [ ] Lista y filtro por municipio; diseño pensado primero para celular.
-- [ ] Aviso visible: "Información extraída automáticamente; verifica en el documento oficial".
+**Lo principal, hecho el 17 de diciembre.** Ya está en la URL pública, con su propio backend.
+
+- [ ] ~~Ubicación aproximada con el catálogo de INEGI.~~ **No hizo falta por ahora:** los 11 avisos traen coordenadas UTM. Un aviso sin coordenadas sale en la lista, pero no en el mapa. El catálogo se agrega si aparece uno así.
+- [x] Mapa (MapLibre con Amazon Location Service) con un punto por aviso, en color según los días hábiles que quedan. Al filtrar por municipio, el mapa se encuadra en sus avisos.
+- [x] Ficha de cada proyecto: qué es, dónde, cuántos días hábiles quedan, dónde consultar la MIA y la liga al aviso original con su página. **El horario no viene en los avisos:** en vez de inventarlo, la ficha da el teléfono de la SDS que sí viene en el pie del aviso.
+- [x] Botón "Compartir por WhatsApp" con mensaje listo para reenviar (`wa.me`). La liga abre directo la ficha (`?aviso=<expediente>`).
+- [x] Lista y filtro por municipio; diseño pensado primero para celular.
+- [x] Aviso visible: "Información extraída automáticamente; verifica en el documento oficial". Los avisos que nadie ha revisado lo dicen también.
+- [ ] Pasada de animación (skill `genjutsu`, modo `cast`) y revisión final de diseño (skill `impeccable`).
 
 ### Semana 3 · 4–10 ene · Alertas y pulido
 

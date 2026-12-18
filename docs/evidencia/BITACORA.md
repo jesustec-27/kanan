@@ -52,3 +52,13 @@ calcular la fecha límite, con su base legal. El skill `aws-amplify` no se usó
 aquí: la tarea fue de investigación jurídica y de lógica de fechas, sin tocar
 recursos de Amplify. Sí se usó el pipeline de la app para leer el acuerdo, que
 viene escaneado en el Diario Oficial del 5 de diciembre de 2025.
+
+**2026-12-17 (mapa y fichas, semana 2).** Mapa con MapLibre y Amazon Location,
+lista con filtro por municipio, ficha con cuenta regresiva en días hábiles y
+botón de compartir por WhatsApp. Sí se usó el skill `aws-amplify`. De ahí
+salieron el despliegue del backend desde la rama (`ampx pipeline-deploy` en
+`amplify.yml` y el rol de servicio con `AmplifyBackendDeployFullAccess`,
+limitado a las ramas de esta app) y el patrón de geo en Gen 2: no hay
+`defineGeo()`, va con `backend.createStack()` y `backend.addOutput()`.
+Verificado en la URL pública: 11 avisos cargados por la función de
+producción, mapa con mosaicos y fichas sin errores en la consola.

@@ -187,3 +187,36 @@ viene escaneada, así que la leyó Textract.
 `scripts/prueba-datos/prueba-dias-inhabiles.ts` comprueba 13 casos, incluidos
 tres plazos que cruzan un día inhábil y el carnaval de 2027 derivado de la fecha
 de Pascua.
+
+## El mapa y las fichas (2026-12-17)
+
+- **El backend se despliega con la rama `main`.** Hasta la semana 1, Amplify
+  Hosting solo construía el frontend, y los datos vivían en el sandbox. Ahora
+  `amplify.yml` corre `npx ampx pipeline-deploy`, con el rol
+  `AmplifyBackendRole-d1u13qwtnbl9gt`, y la app publicada tiene su propio
+  Cognito, AppSync, DynamoDB y función diaria. Los 11 avisos se recargaron
+  invocando esa función con cada fecha.
+- **El sandbox también tiene su función diaria programada.** Mientras exista,
+  la ingesta corre dos veces cada mañana (unos centavos de Textract y Bedrock).
+- **Mapa base: Amazon Location, API de mapas v2.** No hace falta un recurso de
+  mapa, solo una llave (`CfnAPIKey` en `backend.ts`) limitada a
+  `geo-maps:GetTile` y a la URL de Amplify y `localhost:5173`. Desde otro
+  sitio, los mosaicos responden 403. CloudFormation no devuelve el valor de la
+  llave: un `AwsCustomResource` lo lee con `DescribeKey` y lo publica en
+  `amplify_outputs.json` como `custom.mapa`. Estilo `Monochrome`, para que
+  los puntos de colores resalten.
+- **MapLibre 6 y Vite: el worker se importa a mano.** MapLibre arma en tiempo de
+  ejecución la ruta de `maplibre-gl-worker.mjs`, Vite no la ve y no la copia.
+  Sin el `import ...?url` + `setWorkerUrl` el mapa sale gris, sin ningún error
+  visible, salvo "Worker failed to load" en la consola.
+- **Se muestran todos los avisos**, también los `pendiente_revision`, con una
+  línea que dice que aún no los revisa una persona. Esperar la aprobación de un
+  admin se comería días de un plazo de cinco. Cambia la regla original de
+  "solo los publicados".
+- **Días que quedan:** `src/plazo.ts` cuenta los días hábiles desde hoy (en
+  Mérida) hasta la fecha límite, con el mismo calendario de
+  `amplify/shared/dias-inhabiles.ts`. Comprobado en
+  `scripts/prueba-datos/prueba-plazo.ts`.
+- **Colores de urgencia** (contraste ≥4.5:1 sobre blanco): cenote `#0b6e78`
+  (3 días o más), henequén `#8f5c00` (quedan 2), kankab `#9c2d17` (último
+  día), piedra `#69726c` (cerró).
