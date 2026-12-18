@@ -36,12 +36,25 @@ const CASOS = [
 
 let fallas = 0;
 for (const caso of CASOS) {
-  const t = await coberturaDelTerreno(caso.vertices, caso.superficieM2);
+  const r = await coberturaDelTerreno(caso.vertices, caso.superficieM2);
+  const t = r?.terreno;
+  // Las celdas de árboles deben sumar las mismas hectáreas que la medición.
+  const celdas = (r?.celdas.corridas ?? [])
+    .filter((_, i) => i % 3 === 2)
+    .reduce((s, n) => s + n, 0);
+  const m2Celda =
+    (r?.celdas.paso ?? 0) ** 2 *
+    111_320 *
+    110_574 *
+    Math.cos((21.09 * Math.PI) / 180);
+  const haCeldas = Math.round((celdas * m2Celda) / 1000) / 10;
   const arboles = t?.clases.find((c) => c.clase === 'arboles')?.hectareas ?? 0;
-  const bien = Math.abs(arboles - caso.arboles) <= 1;
+  const bien =
+    Math.abs(arboles - caso.arboles) <= 1 &&
+    Math.abs(haCeldas - arboles) <= 0.2;
   if (!bien) fallas++;
   console.log(
-    `${bien ? '✓' : '✗'} ${caso.nombre}: ${arboles} ha de árboles (esperado ${caso.arboles}); ` +
+    `${bien ? '✓' : '✗'} ${caso.nombre}: ${arboles} ha de árboles (esperado ${caso.arboles}), celdas 3D ${haCeldas} ha; ` +
       `medidas ${t?.hectareasMedidas} ha · ${JSON.stringify(t?.clases)}`,
   );
 }

@@ -32,6 +32,18 @@ const CLASES: Record<number, string> = {
   95: 'manglar',
 };
 
+/**
+ * Dónde están los árboles, para dibujarlos en 3D: cuadros de 10 m agrupados en
+ * corridas por fila. `corridas` es plano, de tres en tres: fila (hacia el sur
+ * desde `lat0`), columna (hacia el este desde `lng0`) y largo en cuadros.
+ */
+export type CeldasArboles = {
+  lng0: number;
+  lat0: number;
+  paso: number;
+  corridas: number[];
+};
+
 export type Terreno = {
   fuente: typeof FUENTE_TERRENO;
   hectareasMedidas: number;
@@ -71,7 +83,7 @@ function dentro(lng: number, lat: number, pol: [number, number][]) {
 export async function coberturaDelTerreno(
   vertices: Vertice[] | null | undefined,
   superficieM2: number | null | undefined,
-): Promise<Terreno | null> {
+): Promise<{ terreno: Terreno; celdas: CeldasArboles } | null> {
   const pol = poligonoEnLatLng(vertices, superficieM2);
   if (!pol) return null;
 
@@ -84,6 +96,11 @@ export async function coberturaDelTerreno(
     PIXEL * 111_320 * Math.cos((latMedia * Math.PI) / 180) * PIXEL * 110_574;
 
   const m2 = new Map<number, number>();
+  // Celdas de árboles en una retícula común a todos los mosaicos (alineados
+  // a múltiplos de 3°), con origen en la esquina noroeste del terreno.
+  const lng0 = Math.floor(oeste / PIXEL) * PIXEL;
+  const lat0 = Math.ceil(norte / PIXEL) * PIXEL;
+  const arboles = new Map<number, number[]>(); // fila → columnas
   // Un terreno puede caer en la orilla de dos o cuatro mosaicos (Mérida está
   // justo en el paralelo 21): se lee la parte que toca en cada uno.
   for (
@@ -115,6 +132,13 @@ export async function coberturaDelTerreno(
           if (!dentro(x0 + (c + 0.5) * PIXEL, lat, pol)) continue;
           const v = banda[(f - f0) * ancho + (c - c0)];
           m2.set(v, (m2.get(v) ?? 0) + m2PorPixel);
+          if (CLASES[v] === 'arboles') {
+            const fila = Math.round((lat0 - lat) / PIXEL - 0.5);
+            const col = Math.round(
+              (x0 + (c + 0.5) * PIXEL - lng0) / PIXEL - 0.5,
+            );
+            arboles.set(fila, [...(arboles.get(fila) ?? []), col]);
+          }
         }
       }
     }
@@ -132,11 +156,24 @@ export async function coberturaDelTerreno(
   // Sin un solo píxel medido algo salió mal (fuera del mosaico, polígono
   // raro): mejor ningún dato que un terreno "vacío".
   if (!clases.length) return null;
+  const corridas: number[] = [];
+  for (const [fila, cols] of [...arboles].sort((a, b) => a[0] - b[0])) {
+    cols.sort((a, b) => a - b);
+    let inicio = cols[0];
+    for (let i = 1; i <= cols.length; i++) {
+      if (cols[i] === cols[i - 1] + 1) continue;
+      corridas.push(fila, inicio, cols[i - 1] - inicio + 1);
+      inicio = cols[i];
+    }
+  }
   return {
-    fuente: FUENTE_TERRENO,
-    hectareasMedidas: redondea(
-      [...m2.values()].reduce((s, a) => s + a, 0) / 10_000,
-    ),
-    clases,
+    terreno: {
+      fuente: FUENTE_TERRENO,
+      hectareasMedidas: redondea(
+        [...m2.values()].reduce((s, a) => s + a, 0) / 10_000,
+      ),
+      clases,
+    },
+    celdas: { lng0, lat0, paso: PIXEL, corridas },
   };
 }

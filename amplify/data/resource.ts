@@ -39,6 +39,10 @@ const schema = a
         // hectáreas por tipo de cobertura, con su fuente y año. Null si el
         // polígono no pasó la comprobación de área o el satélite no respondió.
         terreno: a.json(),
+        // Dónde están los árboles medidos (CeldasArboles), para la vista 3D.
+        // Aparte de `terreno` porque pesa decenas de KB: la lista no lo pide,
+        // solo la ficha abierta en computadora.
+        terrenoCeldas: a.json(),
 
         fechaPublicacion: a.date().required(),
         fechaLimite: a.date().required(),

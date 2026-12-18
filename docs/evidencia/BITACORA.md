@@ -74,3 +74,11 @@ de cada aviso; nuevo campo `terreno` en `Aviso`. Sí se usó el skill
 `aws-amplify` (referencia de funciones Gen 2: dependencias que empaqueta el
 build, tiempo de espera y memoria). Probado primero en la sandbox
 (`ampx sandbox --once` y recálculo de los 11 avisos) antes de subir a `main`.
+
+**2026-12-18 (terreno en 3D).** La función diaria guarda también dónde están
+los árboles (campo `terrenoCeldas`, cuadros de 10 m en corridas por fila) y la
+app los levanta en 3D en computadora: mapa satelital, albarrada sobre la orilla
+del terreno y el escenario rotulado «Si se desmonta». Se usó el skill
+`aws-amplify` (Gen 2: campo nuevo en Amplify Data). Probado primero en la
+sandbox (`ampx sandbox --once` y recálculo de los 11 avisos) antes de subir a
+`main`.

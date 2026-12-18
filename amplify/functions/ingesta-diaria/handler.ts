@@ -30,16 +30,19 @@ async function terrenoDe(
   superficieM2: number | null | undefined,
 ) {
   try {
-    const t = await coberturaDelTerreno(vertices, superficieM2);
+    const r = await coberturaDelTerreno(vertices, superficieM2);
     console.log(
-      t
-        ? `  ${expediente}: terreno medido, ${JSON.stringify(t.clases)}`
+      r
+        ? `  ${expediente}: terreno medido, ${JSON.stringify(r.terreno.clases)}`
         : `  ${expediente}: el polígono no cuadra con la superficie; no se mide`,
     );
-    return t ? JSON.stringify(t) : null;
+    return {
+      terreno: r ? JSON.stringify(r.terreno) : null,
+      terrenoCeldas: r ? JSON.stringify(r.celdas) : null,
+    };
   } catch (e) {
     console.error(`  ${expediente}: WorldCover no respondió:`, e);
-    return null;
+    return { terreno: null, terrenoCeldas: null };
   }
 }
 
@@ -92,11 +95,11 @@ export const handler: EventBridgeHandler<
         : null,
       lat: aviso.lat,
       lng: aviso.lng,
-      terreno: await terrenoDe(
+      ...(await terrenoDe(
         aviso.expediente,
         aviso.coordenadasUtm,
         aviso.superficieM2,
-      ),
+      )),
       fechaPublicacion: aviso.fechaPublicacion,
       fechaLimite: aviso.fechaLimite,
       fechaLimiteAproximada: aviso.fechaLimiteAproximada,
@@ -144,17 +147,17 @@ async function recalculaTerreno() {
       typeof a.coordenadasUtm === 'string'
         ? (JSON.parse(a.coordenadasUtm) as Vertice[])
         : null;
-    const terreno = await terrenoDe(a.expediente, vertices, a.superficieM2);
+    const medido = await terrenoDe(a.expediente, vertices, a.superficieM2);
     const r = await client.models.Aviso.update({
       expediente: a.expediente,
-      terreno,
+      ...medido,
     });
     if (r.errors?.length)
       console.error(
         `No se pudo guardar ${a.expediente}:`,
         JSON.stringify(r.errors),
       );
-    else if (terreno) medidos++;
+    else if (medido.terreno) medidos++;
   }
   console.log(`Terreno medido en ${medidos} de ${data.length} aviso(s)`);
 }
