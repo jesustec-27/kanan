@@ -106,8 +106,14 @@ Lo que se aprende:
 
 ## Orden propuesto
 
-1. **Ya, sin datos nuevos:** polígono sobre satélite en la ficha y "otros
-   proyectos cerca" con nuestra base.
+1. **Hecho (17 dic):** polígono sobre satélite en la ficha y "otros
+   proyectos cerca" con nuestra base. La imagen es una sola foto fija de
+   Amazon Location (`GetStaticMap`, estilo `Satellite`), cargada solo al abrir
+   la ficha. El terreno se dibuja únicamente si el área del polígono se parece a
+   la superficie que declara el aviso (entre 75 % y 133 %): 9 de 11 avisos
+   pasan; los otros 2 (MIA-169/2025 y 245/2025, tablas revueltas por el OCR)
+   muestran solo la zona aproximada y lo dicen. La misma comprobación deberá
+   usarse antes de medir vegetación en un polígono.
 2. **Prueba de concepto** sobre 2 avisos reales (Tágora en Conkal y la granja de
    Samahil): hectáreas de vegetación con WorldCover y pérdida previa con Hansen,
    comparadas a ojo contra la imagen de satélite.

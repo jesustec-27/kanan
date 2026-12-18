@@ -27,6 +27,9 @@ const Mapa = lazy(() =>
     ),
   })),
 );
+// La imagen de satélite necesita proj4 para pasar las coordenadas UTM del
+// aviso a latitud y longitud: se carga solo al abrir una ficha.
+const Terreno = lazy(() => import('./Terreno'));
 const client = generateClient<Schema>();
 const NINGUNO: never[] = [];
 
@@ -320,7 +323,12 @@ export default function App() {
         <em>Kanan</em> significa «cuidar» en maya.
       </footer>
 
-      <Ficha aviso={avisoAbierto} onCerrar={cerrar} />
+      <Ficha
+        aviso={avisoAbierto}
+        avisos={avisos}
+        onAbrir={abrir}
+        onCerrar={cerrar}
+      />
     </div>
   );
 }
@@ -368,9 +376,13 @@ function Lista({
 
 function Ficha({
   aviso,
+  avisos,
+  onAbrir,
   onCerrar,
 }: {
   aviso: Aviso | undefined;
+  avisos: Aviso[];
+  onAbrir: (exp: string) => void;
   onCerrar: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -383,6 +395,8 @@ function Ficha({
     const d = ref.current!;
     if (aviso && !d.open) d.showModal();
     if (!aviso && d.open) d.close();
+    // Al pasar a otro proyecto desde "Otros proyectos cerca", empieza arriba.
+    d.scrollTop = 0;
   }, [aviso]);
 
   return (
@@ -406,6 +420,17 @@ function Ficha({
             {nombreCorto(a) ?? capital(a.tipoProyecto ?? 'Proyecto')}
           </h2>
           <p className="ficha-lugar">{lugar(a)}</p>
+
+          {mapa && (
+            <Suspense fallback={<div className="terreno-espera" />}>
+              <Terreno
+                key={a.expediente}
+                aviso={a}
+                mapa={mapa}
+                descripcionLugar={lugar(a)}
+              />
+            </Suspense>
+          )}
 
           <div className="plazo" data-urgencia={a.urgencia}>
             {a.urgencia === 'cerrado' ? (
@@ -483,6 +508,8 @@ function Ficha({
 
           {a.descripcion && <p className="descripcion">{a.descripcion}</p>}
 
+          <Cercanos aviso={a} avisos={avisos} onAbrir={onAbrir} />
+
           {/* Una consulta cerrada ya no se puede revisar: lo útil es el aviso
               original, y compartir pasa a segundo plano. */}
           <div className="acciones" data-cerrado={a.urgencia === 'cerrado'}>
@@ -514,6 +541,62 @@ function Ficha({
       )}
     </dialog>
   );
+}
+
+// Proyectos de Kanan a menos de esta distancia del centro de otro.
+const RADIO_KM = 10;
+
+function Cercanos({
+  aviso,
+  avisos,
+  onAbrir,
+}: {
+  aviso: Aviso;
+  avisos: Aviso[];
+  onAbrir: (exp: string) => void;
+}) {
+  if (aviso.lat == null || aviso.lng == null) return null;
+  const cerca = avisos
+    .flatMap((b) =>
+      b.expediente !== aviso.expediente && b.lat != null && b.lng != null
+        ? [{ b, km: distanciaKm(aviso.lat!, aviso.lng!, b.lat, b.lng) }]
+        : [],
+    )
+    .filter((c) => c.km <= RADIO_KM)
+    .sort((x, y) => x.km - y.km);
+  if (!cerca.length) return null;
+  return (
+    <section className="ficha-bloque">
+      <h3>
+        {cerca.length === 1
+          ? `Otro proyecto a menos de ${RADIO_KM} km`
+          : `Otros ${cerca.length} proyectos a menos de ${RADIO_KM} km`}
+      </h3>
+      <ul className="cercanos">
+        {cerca.map(({ b, km }) => (
+          <li key={b.expediente}>
+            <button type="button" onClick={() => onAbrir(b.expediente)}>
+              <strong>{titulo(b)}</strong>
+              <span>
+                A {km.toLocaleString('es-MX', { maximumFractionDigits: 1 })} km,
+                en {lugar(b)}. {resumenPlazo(b)}.
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function distanciaKm(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const r = Math.PI / 180;
+  const h =
+    Math.sin(((lat2 - lat1) * r) / 2) ** 2 +
+    Math.cos(lat1 * r) *
+      Math.cos(lat2 * r) *
+      Math.sin(((lng2 - lng1) * r) / 2) ** 2;
+  return 12_742 * Math.asin(Math.sqrt(h));
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

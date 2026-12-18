@@ -524,3 +524,49 @@ input[type='search'] {
     transform: scale(0.98);
   }
 }
+
+/* El terreno sobre satélite: la imagen llega a la orilla de la ficha. */
+.terreno {
+  margin: 1rem -1.25rem 0;
+}
+
+.terreno img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--monte);
+}
+
+.terreno figcaption,
+.terreno-aviso {
+  margin: 0.4rem 1.25rem 0;
+  color: var(--tenue);
+  font-size: 0.9375rem;
+}
+
+.cercanos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cercanos button {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0.75rem;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: var(--sascab);
+  border: 0;
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+
+.terreno-espera {
+  aspect-ratio: 16 / 10;
+  margin: 1rem -1.25rem 0;
+  background: var(--monte);
+}

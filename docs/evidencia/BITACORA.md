@@ -62,3 +62,8 @@ limitado a las ramas de esta app) y el patrón de geo en Gen 2: no hay
 `defineGeo()`, va con `backend.createStack()` y `backend.addOutput()`.
 Verificado en la URL pública: 11 avisos cargados por la función de
 producción, mapa con mosaicos y fichas sin errores en la consola.
+
+**2026-12-17 (el terreno en la ficha).** Imagen de satélite con el polígono del
+aviso y lista de otros proyectos a menos de 10 km. No se usó el skill
+`aws-amplify`: el cambio es solo del frontend y usa la llave de mapas que ya
+existía (ya permitía `geo-maps:GetStaticMap`); no se tocó el backend.
