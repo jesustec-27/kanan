@@ -98,3 +98,13 @@ por Bedrock (Nova Lite) con hechos por tipo de proyecto escritos a mano. Se usó
 el skill `aws-amplify` (Gen 2: campo `impacto` en Amplify Data y permiso de
 Bedrock para un segundo modelo). Probado en la sandbox (11 de 11 avisos
 explicados) antes de subir a `main`.
+
+## 2026-12-18 · Cenotes cerca y proyectos federales (rama `cenotes-y-semarnat`)
+
+Cenotes conocidos (Cenote Atlas, ODbL) dentro o a 1 km de cada terreno, en la
+ficha, el mapa 3D y el nivel de impacto. Segunda fuente: la Gaceta Ecológica de
+Semarnat, con los proyectos de Yucatán que entran a evaluación federal, leídos
+del PDF y pasados a JSON con Bedrock (Nova Lite, un renglón a la vez). Se usó el
+skill `aws-amplify` (Gen 2: campos opcionales `cenotes`, `fuente` y `modalidad`
+en Amplify Data, y la función diaria revisa también la gaceta). Probado en la
+sandbox con las gacetas 55 a 62 de 2026; aún no se une a `main`.

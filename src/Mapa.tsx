@@ -26,6 +26,8 @@ export type Punto = {
   urgencia: Urgencia;
   /** Hectáreas de árboles medidas en el terreno; 0 si no se pudo medir. */
   ha: number;
+  /** Proyecto federal: ubicación aproximada, se dibuja hueco. */
+  federal?: boolean;
 };
 
 /** El proyecto que se ve en 3D (solo en computadora). */
@@ -226,9 +228,20 @@ export default function Mapa({
             14,
             20,
           ],
-          'circle-color': ['get', 'color'],
-          'circle-stroke-color': '#ffffff',
-          'circle-stroke-width': 2.5,
+          // Hueco = federal, en el centro de su municipio (aproximado).
+          'circle-color': [
+            'case',
+            ['get', 'federal'],
+            '#ffffff',
+            ['get', 'color'],
+          ],
+          'circle-stroke-color': [
+            'case',
+            ['get', 'federal'],
+            ['get', 'color'],
+            '#ffffff',
+          ],
+          'circle-stroke-width': ['case', ['get', 'federal'], 4, 2.5],
         },
       });
       m.on('click', 'avisos', (e) => {
@@ -242,7 +255,7 @@ export default function Mapa({
       );
       m.on('mouseleave', 'avisos', () => (m.getCanvas().style.cursor = ''));
       mapa.current = m;
-      if (!enfocado.current) pinta(m, ultimos.current, false);
+      pinta(m, ultimos.current, false, !enfocado.current);
       setListo(true);
     });
     return () => {
@@ -254,7 +267,7 @@ export default function Mapa({
   }, [region, llave, satelite]);
 
   useEffect(() => {
-    if (mapa.current && !enfocado.current) pinta(mapa.current, puntos, true);
+    if (mapa.current) pinta(mapa.current, puntos, true, !enfocado.current);
   }, [puntos]);
 
   // Al elegir un proyecto, la cámara baja a su terreno: la albarrada en la
@@ -276,16 +289,19 @@ export default function Mapa({
         geometry: { type: 'Point', coordinates: [c.lng, c.lat] },
       })),
     });
+    const anillo =
+      f && poligonoEnLatLng(leeJson(f.coordenadasUtm), f.superficieM2);
+    // Con terreno, el punto se esconde (la albarrada lo sustituye); sin
+    // terreno se queda, para ver dónde cae respecto a los cenotes.
     m.setFilter(
       'avisos',
-      f ? ['!=', ['get', 'expediente'], f.expediente] : null,
+      f && anillo ? ['!=', ['get', 'expediente'], f.expediente] : null,
     );
     if (!f) {
       fuente('albarrada').setData(VACIO);
       pinta(m, ultimos.current, true);
       return;
     }
-    const anillo = poligonoEnLatLng(leeJson(f.coordenadasUtm), f.superficieM2);
     fuente('albarrada').setData(albarrada(anillo));
     const caja = new LngLatBounds();
     if (anillo) for (const p of anillo) caja.extend(p);
@@ -362,12 +378,13 @@ export default function Mapa({
 }
 
 // Pinta los puntos y encuadra el mapa en ellos: al cargar y al filtrar por
-// municipio, para que no se amontonen en Mérida a la escala del estado.
-function pinta(m: MapaGL, puntos: Punto[], animar: boolean) {
+// municipio, para que no se amontonen en Mérida a la escala del estado. Con un
+// proyecto enfocado solo pinta: la cámara es del proyecto.
+function pinta(m: MapaGL, puntos: Punto[], animar: boolean, encuadra = true) {
   (m.getSource('avisos') as GeoJSONSource | undefined)?.setData(
     geojson(puntos),
   );
-  if (!puntos.length) return;
+  if (!puntos.length || !encuadra) return;
   const caja = new LngLatBounds();
   for (const p of puntos) caja.extend([p.lng, p.lat]);
   // Al filtrar, el mapa vuela al municipio en vez de saltar. MapLibre omite la
@@ -400,6 +417,7 @@ function geojson(puntos: Punto[]): Parameters<GeoJSONSource['setData']>[0] {
           expediente: p.expediente,
           color: COLOR[p.urgencia],
           ha: p.ha,
+          federal: Boolean(p.federal),
         },
       })),
   };
