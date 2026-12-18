@@ -113,6 +113,34 @@ export const FICHAS: Record<string, Ficha> = {
       ACUIFERO,
     ],
   },
+  'parque solar': {
+    peso: 1,
+    porque: 'Un parque solar desmonta superficies muy grandes.',
+    hechos: [
+      'Para instalar los paneles se quita la vegetación de todo el terreno, muchas veces cientos de hectáreas de monte.',
+      'Sin vegetación, la lluvia arrastra el suelo y la fauna pierde su refugio y sus pasos.',
+      ACUIFERO,
+    ],
+  },
+  infraestructura: {
+    peso: 1,
+    porque: 'Las obras de infraestructura abren y cubren terreno con concreto.',
+    hechos: [
+      'Carreteras, vías, puertos y urbanizaciones desmontan una franja o un terreno completo y cambian por dónde corre el agua de lluvia.',
+      'Las vías largas parten el monte en pedazos: la fauna ya no puede cruzar de un lado al otro.',
+      ACUIFERO,
+    ],
+  },
+  'desarrollo costero': {
+    peso: 1,
+    porque: 'Construir en la costa afecta la duna, el manglar y la playa.',
+    hechos: [
+      'La duna costera y su vegetación frenan la erosión y protegen a los pueblos de las marejadas y los huracanes; construir sobre ella la debilita.',
+      'Detrás de la costa de Yucatán hay ciénagas y manglares, protegidos por ley.',
+      'En las playas de Yucatán anidan tortugas marinas; las luces y las construcciones las ahuyentan.',
+      ACUIFERO,
+    ],
+  },
   otro: {
     peso: 1,
     porque: 'No se sabe bien qué tipo de proyecto es.',

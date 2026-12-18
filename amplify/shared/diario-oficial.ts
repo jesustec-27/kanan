@@ -47,7 +47,7 @@ export const MODELO_IMPACTO =
 const RENGLON_SDS = /SE OTORGAN? PLAZOS? PARA CONSULTAS? P[ÚU]BLICAS?/i;
 
 const textract = new TextractClient({ region: REGION });
-const bedrock = new BedrockRuntimeClient({ region: REGION });
+export const bedrock = new BedrockRuntimeClient({ region: REGION });
 
 export type AvisoExtraido = {
   paginaInicio?: number;
@@ -73,7 +73,7 @@ export const urlEdicion = (fecha: string, n: number) =>
  * costarle a nadie el plazo de su aviso: la corrida es una vez al día y nadie
  * está mirando cuando ocurre.
  */
-async function reintenta<T>(
+export async function reintenta<T>(
   que: string,
   intentos: number,
   operacion: () => Promise<T>,
@@ -95,7 +95,7 @@ async function reintenta<T>(
 }
 
 /** El sitio responde 200 con una página HTML cuando el archivo no existe. */
-const esPdf = (bytes: Uint8Array) =>
+export const esPdf = (bytes: Uint8Array) =>
   new TextDecoder().decode(bytes.slice(0, 5)) === '%PDF-';
 
 /** Todas las ediciones del día: _1, _2… El aviso no siempre está en la primera. */
