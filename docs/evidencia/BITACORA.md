@@ -89,3 +89,12 @@ dónde están esos árboles; la app suma «monte en juego» (adentro + franja) c
 estimación rotulada. Rediseño: mapa como tarjeta grande con controles de vidrio
 y la información en widgets. Se usó el skill `aws-amplify` (Gen 2, sandbox
 primero; hubo que renovar la sesión SSO) antes de subir a `main`.
+
+**2026-12-18 (qué tan grave y qué preguntar en la MIA).** Cada ficha muestra un
+nivel de impacto (bajo a muy alto) calculado con reglas fijas y sus razones
+(tipo de proyecto, tamaño, árboles medidos, manglar o humedal), y una
+explicación en palabras sencillas más 4 a 6 preguntas para la MIA, redactadas
+por Bedrock (Nova Lite) con hechos por tipo de proyecto escritos a mano. Se usó
+el skill `aws-amplify` (Gen 2: campo `impacto` en Amplify Data y permiso de
+Bedrock para un segundo modelo). Probado en la sandbox (11 de 11 avisos
+explicados) antes de subir a `main`.

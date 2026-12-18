@@ -50,6 +50,19 @@
   --c: #dcdbd2;
 }
 
+[data-nivel='bajo'] {
+  --n: var(--arbol);
+}
+[data-nivel='medio'] {
+  --n: var(--henequen);
+}
+[data-nivel='alto'] {
+  --n: var(--kankab);
+}
+[data-nivel='muy alto'] {
+  --n: #8a2412;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -499,9 +512,23 @@ input[type='search']:hover {
   font-size: 0.9375rem;
 }
 
-.tarjeta-cerrada .chip {
+.tarjeta-chips {
   grid-column: 2;
-  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+/* Sobre fondo oscuro el color del nivel no contrasta como texto: va de punto. */
+.chip-punto::before {
+  content: '';
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: var(--n);
+  box-shadow: 0 0 0 1.5px #fff;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -849,6 +876,62 @@ input[type='search']:hover {
 
 .clases span {
   font-variant-numeric: tabular-nums;
+}
+
+.nivel-n {
+  color: var(--n);
+}
+
+.medidor {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25rem;
+  margin: 0.6rem 0 0.75rem;
+}
+
+.medidor i {
+  height: 0.5rem;
+  border-radius: 99px;
+  background: var(--linea);
+}
+
+.medidor i[data-lleno='true'] {
+  background: var(--n);
+}
+
+.explicacion {
+  margin-bottom: 0.6rem !important;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+.razones,
+.preguntas {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.razones {
+  color: var(--tenue);
+  font-size: 0.9375rem;
+}
+
+.preguntas li {
+  line-height: 1.4;
+}
+
+.preguntas .tenue {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.875rem;
+}
+
+.chip-nivel {
+  align-self: flex-start;
+  color: var(--n);
+  font-weight: 700;
 }
 
 .pasos {

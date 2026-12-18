@@ -20,6 +20,11 @@ import {
 } from './plazo';
 import { leeJson } from './leeJson';
 import type { Terreno as Medicion } from '../amplify/shared/terreno';
+import {
+  NIVELES,
+  nivelDeImpacto,
+  type Impacto,
+} from '../amplify/shared/impacto';
 
 const Mapa = lazy(() =>
   import('./Mapa').catch(() => ({
@@ -52,6 +57,7 @@ const CAMPOS = [
   'lat',
   'lng',
   'terreno',
+  'impacto',
   'fechaPublicacion',
   'fechaLimite',
   'fechaLimiteAproximada',
@@ -562,6 +568,9 @@ function TarjetaAbierta({
       </span>
       <span className="tenue">{lugar(a)}</span>
       <Linea aviso={a} />
+      <span className="chip chip-nivel" data-nivel={nivel(a).nivel}>
+        Impacto {nivel(a).nivel}
+      </span>
       {arboles > 0 && (
         <span className="tenue">{ha(arboles)} ha de árboles en el terreno</span>
       )}
@@ -588,9 +597,19 @@ function TarjetaCerrada({
         <strong>{titulo(a)}</strong>
         <span>{lugar(a)}</span>
       </span>
-      {arboles > 0 && (
-        <span className="chip chip-oscuro">{ha(arboles, 0)} ha de árboles</span>
-      )}
+      <span className="tarjeta-chips">
+        <span
+          className="chip chip-oscuro chip-punto"
+          data-nivel={nivel(a).nivel}
+        >
+          Impacto {nivel(a).nivel}
+        </span>
+        {arboles > 0 && (
+          <span className="chip chip-oscuro">
+            {ha(arboles, 0)} ha de árboles
+          </span>
+        )}
+      </span>
     </button>
   );
 }
@@ -733,6 +752,8 @@ function Ficha({
             )}
           </section>
 
+          <Gravedad aviso={a} medicion={t} />
+
           <div className="widgets-2">
             <section className="widget" aria-labelledby="w-sup">
               <h3 id="w-sup">Superficie</h3>
@@ -759,6 +780,7 @@ function Ficha({
           <Huella medicion={t} />
           {t && <Cobertura medicion={t} />}
           {a.urgencia !== 'cerrado' && <ComoOpinar aviso={a} />}
+          <Preguntas aviso={a} />
           <Cercanos aviso={a} avisos={avisos} onAbrir={onAbrir} />
 
           <details className="widget datos-aviso">
@@ -880,6 +902,83 @@ function Huella({ medicion: t }: { medicion: Medicion | null | undefined }) {
           madura de vegetación joven.
         </p>
       </details>
+    </section>
+  );
+}
+
+const nivel = (a: AvisoBD) => nivelDeImpacto({ ...a, terreno: medicion(a) });
+
+/**
+ * Qué tan grave podría ser: el nivel sale de reglas fijas (con sus razones a
+ * la vista); la explicación en palabras sencillas, de la IA. Se dice cuál es
+ * cuál.
+ */
+function Gravedad({
+  aviso: a,
+  medicion: t,
+}: {
+  aviso: AvisoBD;
+  medicion: Medicion | null | undefined;
+}) {
+  const n = nivelDeImpacto({ ...a, terreno: t });
+  const imp = leeJson<Impacto>(a.impacto);
+  const paso = NIVELES.indexOf(n.nivel);
+  return (
+    <section className="widget" aria-labelledby="w-grave" data-nivel={n.nivel}>
+      <h3 id="w-grave">Qué tan grave podría ser</h3>
+      <p className="widget-n nivel-n">Impacto {n.nivel}</p>
+      <span
+        className="medidor"
+        role="img"
+        aria-label={`Nivel ${paso + 1} de ${NIVELES.length}`}
+      >
+        {NIVELES.map((x, i) => (
+          <i key={x} data-lleno={i <= paso} />
+        ))}
+      </span>
+      {imp && <p className="explicacion">{imp.explicacion}</p>}
+      <ul className="razones">
+        {n.razones.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+      <details>
+        <summary>Cómo se calcula</summary>
+        <p>
+          El nivel no lo pone la IA: lo calcula Kanan con reglas fijas, iguales
+          para todos los proyectos. Suma puntos por el tipo de proyecto (hasta
+          2), el tamaño del terreno (1 desde 10 ha, 2 desde 50 ha), los árboles
+          en juego medidos por satélite (1 desde 5 ha, 2 desde 30 ha) y la
+          presencia de manglar o humedal (2). De 0 a 1 punto es bajo, de 2 a 3
+          medio, de 4 a 5 alto y desde 6 muy alto. Son criterios de Kanan, no
+          una norma oficial.
+          {imp &&
+            ' La explicación de arriba la redactó una IA con los datos del aviso; no es un dictamen.'}
+        </p>
+      </details>
+    </section>
+  );
+}
+
+/** Preguntas para llevar a la consulta, redactadas por la IA para este aviso. */
+function Preguntas({ aviso: a }: { aviso: AvisoBD }) {
+  const imp = leeJson<Impacto>(a.impacto);
+  if (!imp?.preguntas?.length) return null;
+  return (
+    <section className="widget" aria-labelledby="w-preguntas">
+      <h3 id="w-preguntas">Qué preguntar al revisar la MIA</h3>
+      <ul className="preguntas">
+        {imp.preguntas.map((p) => (
+          <li key={p.pregunta}>
+            {p.pregunta}
+            <span className="tenue">Búscalo en: {p.dondeBuscar}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="widget-nota">
+        Sugeridas por IA a partir del aviso. La MIA es el estudio que el
+        promovente entrega; sus capítulos pueden llamarse un poco distinto.
+      </p>
     </section>
   );
 }
