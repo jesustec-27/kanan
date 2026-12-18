@@ -19,6 +19,11 @@ const schema = a
         // El expediente identifica el aviso: así, volver a correr la ingesta del
         // día actualiza el aviso en vez de duplicarlo.
         expediente: a.string().required(),
+        // De dónde salió. Sin valor = Diario Oficial (los avisos de antes de
+        // que existiera el campo). Los de Semarnat usan su clave como
+        // expediente (31YU2026U0082) y no traen coordenadas.
+        fuente: a.enum(['diario_oficial', 'gaceta_semarnat']),
+        modalidad: a.string(),
 
         tipoProyecto: a.string(),
         nombreProyecto: a.string(),

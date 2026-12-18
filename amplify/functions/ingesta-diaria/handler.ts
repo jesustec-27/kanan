@@ -9,6 +9,10 @@ import {
   explicaImpacto,
   type Vertice,
 } from '../../shared/diario-oficial';
+import {
+  avisosDeGaceta,
+  DIAS_CONSULTA_FEDERAL,
+} from '../../shared/gaceta-semarnat';
 import type { Terreno } from '../../shared/terreno';
 import { cenotesCerca, type Cenotes } from '../../shared/cenotes';
 import { poligonoEnLatLng } from '../../shared/coordenadas';
@@ -84,21 +88,81 @@ async function impactoDe(
   }
 }
 
+type Registro = Parameters<typeof client.models.Aviso.create>[0];
+
+/** Crea o actualiza: el expediente identifica al aviso, no se duplica. */
+async function guarda(registro: Registro) {
+  const existente = await client.models.Aviso.get({
+    expediente: registro.expediente,
+  });
+  const { errors } = existente.data
+    ? await client.models.Aviso.update(registro)
+    : await client.models.Aviso.create(registro);
+  if (errors?.length) {
+    console.error(
+      `No se pudo guardar ${registro.expediente}:`,
+      JSON.stringify(errors),
+    );
+    return false;
+  }
+  console.log(
+    `Guardado ${registro.expediente} · ${registro.municipio} · ${registro.tipoProyecto} · ` +
+      `vence ${registro.fechaLimite}`,
+  );
+  return true;
+}
+
 /**
- * Se puede invocar a mano con `{"fecha":"2026-06-01"}` para recargar un día:
- * como el aviso se identifica por su expediente, volver a correrlo actualiza
- * en vez de duplicar. Con `{"recalcularTerreno":true}` solo vuelve a medir el
- * terreno de los avisos ya guardados, sin OCR ni Bedrock, y con
- * `{"recalcularImpacto":true}` solo vuelve a redactar su explicación.
+ * Cada mañana: el Diario Oficial del día y, después, las gacetas de Semarnat
+ * que hayan salido. Una falla en una fuente no detiene a la otra.
+ *
+ * A mano:
+ *  - `{"fecha":"2026-06-01"}` recarga un día del Diario Oficial;
+ *  - `{"gacetas":{"anio":2026,"desde":1,"hasta":8}}` carga gacetas de Semarnat
+ *    (de pocas en pocas: cada una tarda hasta un minuto);
+ *  - `{"recalcularTerreno":true}` vuelve a medir terreno y cenotes, sin OCR
+ *    ni Bedrock;
+ *  - `{"recalcularImpacto":true}` solo vuelve a redactar la explicación.
  */
 export const handler: EventBridgeHandler<
   'Scheduled Event',
-  { fecha?: string; recalcularTerreno?: boolean; recalcularImpacto?: boolean },
+  {
+    fecha?: string;
+    gacetas?: { anio: number; desde: number; hasta: number };
+    recalcularTerreno?: boolean;
+    recalcularImpacto?: boolean;
+  },
   void
 > = async (evento) => {
-  if (evento.detail?.recalcularTerreno) return recalculaTerreno();
-  if (evento.detail?.recalcularImpacto) return recalculaImpacto();
-  const fecha = evento.detail?.fecha ?? hoyEnMerida();
+  const d = evento.detail;
+  if (d?.recalcularTerreno) return recalculaTerreno();
+  if (d?.recalcularImpacto) return recalculaImpacto();
+  if (d?.gacetas)
+    return void (await ingestaGacetas(
+      d.gacetas.anio,
+      d.gacetas.desde,
+      d.gacetas.hasta,
+    ));
+  let fallo: unknown;
+  try {
+    await ingestaDiario(d?.fecha ?? hoyEnMerida());
+  } catch (e) {
+    console.error('Diario Oficial:', e);
+    fallo = e;
+  }
+  if (!d?.fecha) {
+    try {
+      await gacetasNuevas();
+    } catch (e) {
+      console.error('Gaceta de Semarnat:', e);
+      fallo ??= e;
+    }
+  }
+  // Que la corrida quede marcada como fallida en CloudWatch.
+  if (fallo) throw fallo;
+};
+
+async function ingestaDiario(fecha: string) {
   console.log(`Ingesta del ${fecha}`);
 
   const avisos = await avisosDelDia(fecha, (mensaje) => console.log(mensaje));
@@ -157,32 +221,86 @@ export const handler: EventBridgeHandler<
       confianza: aviso.confianza as 'alta' | 'media' | 'baja',
     };
 
-    // Primero intenta actualizar: si el expediente ya existe, es el mismo aviso.
-    const existente = await client.models.Aviso.get({
-      expediente: aviso.expediente,
-    });
-    const { errors } = existente.data
-      ? await client.models.Aviso.update(registro)
-      : await client.models.Aviso.create(registro);
-
-    if (errors?.length) {
-      console.error(
-        `No se pudo guardar ${aviso.expediente}:`,
-        JSON.stringify(errors),
-      );
-      continue;
-    }
-    guardados++;
-    console.log(
-      `Guardado ${aviso.expediente} · ${aviso.municipio} · ${aviso.tipoProyecto} · ` +
-        `vence ${aviso.fechaLimite}`,
-    );
+    if (await guarda(registro)) guardados++;
   }
 
   console.log(
     `Ingesta del ${fecha}: ${guardados} de ${avisos.length} aviso(s) guardado(s)`,
   );
-};
+}
+
+/**
+ * Gacetas de Semarnat de un año, de `desde` a `hasta`; se detiene en la
+ * primera que aún no sale. Devuelve el número de la última que sí existe.
+ */
+async function ingestaGacetas(anio: number, desde: number, hasta: number) {
+  let ultima = desde - 1;
+  for (let n = desde; n <= hasta; n++) {
+    const avisos = await avisosDeGaceta(anio, n, (m) => console.log(m));
+    if (!avisos) break;
+    ultima = n;
+    for (const a of avisos) {
+      const sinMedir = { terreno: null, cenotes: null };
+      await guarda({
+        expediente: a.clave,
+        fuente: 'gaceta_semarnat',
+        modalidad: a.modalidad,
+        tipoProyecto: a.tipoProyecto,
+        nombreProyecto: a.nombreProyecto,
+        descripcion: a.descripcion,
+        promovente: a.promovente,
+        municipio: a.municipio,
+        superficieM2: a.superficieM2 ?? null,
+        // Centro del municipio: la gaceta no trae coordenadas.
+        lat: a.lat,
+        lng: a.lng,
+        impacto: await impactoDe({ ...a, expediente: a.clave }, sinMedir),
+        fechaPublicacion: a.fechaPublicacion,
+        fechaLimite: a.fechaLimite,
+        // Sin calendario de días inhábiles de Semarnat: puede ser más tarde.
+        fechaLimiteAproximada: true,
+        diasPlazo: DIAS_CONSULTA_FEDERAL,
+        pdfUrl: a.pdfUrl,
+        pagina: a.pagina,
+        textoOriginal: a.textoOriginal,
+        estado: 'pendiente_revision',
+        // Texto del PDF, sin OCR; la ubicación sí es aproximada.
+        confianza: 'media',
+      });
+    }
+  }
+  return ultima;
+}
+
+/**
+ * Las gacetas que salieron desde la última guardada que trajo proyectos de
+ * Yucatán. Una gaceta sin proyectos
+ * de Yucatán no deja rastro en la base: se vuelve a revisar al día siguiente,
+ * lo que cuesta una descarga y nada de Bedrock.
+ */
+async function gacetasNuevas() {
+  const anio = Number(hoyEnMerida().slice(0, 4));
+  const { data, errors } = await client.models.Aviso.list({
+    filter: { fuente: { eq: 'gaceta_semarnat' } },
+    selectionSet: ['pdfUrl'],
+    limit: 1000,
+  });
+  if (errors?.length) throw new Error(JSON.stringify(errors));
+  const sufijo = `-${String(anio).slice(2)}.pdf`;
+  const numeros = data
+    .filter((a) => a.pdfUrl.endsWith(sufijo))
+    .map((a) => Number(a.pdfUrl.match(/gaceta_(\d{4})-/)?.[1]));
+  // Año nuevo o base vacía: desde la primera del año.
+  const desde = numeros.length ? Math.max(...numeros) + 1 : 1;
+  // ponytail: ventana de 6. Si salieran más de 6 gacetas seguidas sin nada
+  // de Yucatán (en 2026 nunca pasó de 1), se quedaría atorada en la misma.
+  const ultima = await ingestaGacetas(anio, desde, desde + 5);
+  console.log(
+    ultima >= desde
+      ? `Gaceta: revisadas de la ${desde} a la ${ultima}`
+      : `Gaceta: la ${desde}-${anio} aún no sale`,
+  );
+}
 
 async function recalculaTerreno() {
   const { data, errors } = await client.models.Aviso.list({ limit: 1000 });
@@ -193,7 +311,14 @@ async function recalculaTerreno() {
       typeof a.coordenadasUtm === 'string'
         ? (JSON.parse(a.coordenadasUtm) as Vertice[])
         : null;
-    const medido = await terrenoDe(a.expediente, vertices, a.superficieM2, a);
+    // Un proyecto de Semarnat está en el centro de su municipio: medir
+    // cenotes desde ahí sería inventar cercanía.
+    const medido = await terrenoDe(
+      a.expediente,
+      vertices,
+      a.superficieM2,
+      a.fuente === 'gaceta_semarnat' ? undefined : a,
+    );
     const r = await client.models.Aviso.update({
       expediente: a.expediente,
       ...medido,
