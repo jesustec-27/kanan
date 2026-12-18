@@ -10,7 +10,7 @@
  * `poligonoEnLatLng`: medir un terreno mal leído daría números falsos.
  */
 import { fromUrl } from 'geotiff';
-import { poligonoEnLatLng, type Vertice } from './coordenadas';
+import { dentro, poligonoEnLatLng, type Vertice } from './coordenadas';
 
 export const FUENTE_TERRENO = {
   nombre: 'ESA WorldCover',
@@ -81,20 +81,6 @@ function urlMosaico(latSur: number, lngOeste: number) {
   return `https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_${ns}${eo}_Map.tif`;
 }
 
-function dentro(lng: number, lat: number, pol: [number, number][]) {
-  let d = false;
-  for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) {
-    const [xi, yi] = pol[i];
-    const [xj, yj] = pol[j];
-    if (
-      yi > lat !== yj > lat &&
-      lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
-    )
-      d = !d;
-  }
-  return d;
-}
-
 /**
  * Hectáreas de cada tipo de cobertura dentro del terreno y en la franja de
  * BORDE_M metros alrededor, más dónde están los árboles de cada parte. Devuelve
@@ -104,10 +90,61 @@ function dentro(lng: number, lat: number, pol: [number, number][]) {
 export async function coberturaDelTerreno(
   vertices: Vertice[] | null | undefined,
   superficieM2: number | null | undefined,
-): Promise<{ terreno: Terreno; celdas: CeldasArboles } | null> {
+) {
   const pol = poligonoEnLatLng(vertices, superficieM2);
-  if (!pol) return null;
+  return pol ? coberturaDePoligono(pol) : null;
+}
 
+/**
+ * Alrededores de un proyecto cuya ubicación exacta no se publica (Semarnat):
+ * qué hay en un círculo de `radioM` alrededor de su punto aproximado.
+ */
+export type Entorno = Cobertura & {
+  fuente: typeof FUENTE_TERRENO;
+  radioM: number;
+  /** El centro del círculo: el de la localidad o el del municipio. */
+  sobre: 'localidad' | 'municipio';
+  lugar: string;
+  /** Lo que la gaceta dice que se desmontará (cambio de uso de suelo). */
+  desmonteDeclaradoHa?: number | null;
+  vegetacion?: string | null;
+  /**
+   * Superficie del predio × parte arbolada de lo no construido en la zona.
+   * Una suposición: si el predio se parece a su alrededor.
+   */
+  arbolesEstimadosHa?: number | null;
+};
+
+export async function coberturaDeZona(
+  lng: number,
+  lat: number,
+  radioM: number,
+) {
+  const mLng = 111_320 * Math.cos((lat * Math.PI) / 180);
+  const circulo = Array.from({ length: 32 }, (_, i) => {
+    const a = (i / 32) * 2 * Math.PI;
+    return [
+      lng + (radioM * Math.cos(a)) / mLng,
+      lat + (radioM * Math.sin(a)) / 110_574,
+    ] as [number, number];
+  });
+  return (await coberturaDePoligono(circulo))?.terreno ?? null;
+}
+
+/**
+ * Parte arbolada (árboles y manglar, que también es selva) de lo que no está
+ * construido ni es agua, de 0 a 1.
+ */
+export function parteArbolada(c: Cobertura) {
+  const ha = (clase: string) =>
+    c.clases.find((x) => x.clase === clase)?.hectareas ?? 0;
+  const libre = c.hectareasMedidas - ha('construido') - ha('agua');
+  return libre > 0 ? (ha('arboles') + ha('manglar')) / libre : 0;
+}
+
+async function coberturaDePoligono(
+  pol: [number, number][],
+): Promise<{ terreno: Terreno; celdas: CeldasArboles } | null> {
   const lngs = pol.map((p) => p[0]);
   const lats = pol.map((p) => p[1]);
   const latMedia = (Math.min(...lats) + Math.max(...lats)) / 2;

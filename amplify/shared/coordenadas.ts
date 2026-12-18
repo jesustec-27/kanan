@@ -185,3 +185,18 @@ function seCruza(p: Vertice[]) {
   }
   return false;
 }
+
+/** ¿El punto (lng, lat) cae dentro del polígono? Rayo hacia el este. */
+export function dentro(lng: number, lat: number, pol: [number, number][]) {
+  let d = false;
+  for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) {
+    const [xi, yi] = pol[i];
+    const [xj, yj] = pol[j];
+    if (
+      yi > lat !== yj > lat &&
+      lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
+    )
+      d = !d;
+  }
+  return d;
+}

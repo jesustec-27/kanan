@@ -19,6 +19,15 @@ const schema = a
         // El expediente identifica el aviso: así, volver a correr la ingesta del
         // día actualiza el aviso en vez de duplicarlo.
         expediente: a.string().required(),
+        // De dónde salió. Sin valor = Diario Oficial (los avisos de antes de
+        // que existiera el campo). Los de Semarnat usan su clave como
+        // expediente (31YU2026U0082) y no traen coordenadas.
+        fuente: a.enum(['diario_oficial', 'gaceta_semarnat']),
+        modalidad: a.string(),
+        // Solo federales: qué hay en un círculo alrededor del punto
+        // aproximado y lo que la gaceta declara que se desmontará (Entorno,
+        // en amplify/shared/terreno.ts).
+        entorno: a.json(),
 
         tipoProyecto: a.string(),
         nombreProyecto: a.string(),
@@ -43,6 +52,9 @@ const schema = a
         // Aparte de `terreno` porque pesa decenas de KB: la lista no lo pide,
         // solo la ficha abierta en computadora.
         terrenoCeldas: a.json(),
+        // Cenotes conocidos dentro del terreno o a menos de 1 km
+        // (amplify/shared/cenotes.ts). Null si el polígono no se pudo dibujar.
+        cenotes: a.json(),
         // Explicación en palabras sencillas y preguntas para la MIA, redactadas
         // por Bedrock con los datos de arriba (amplify/shared/impacto.ts). El
         // nivel no se guarda: sale de reglas fijas y se calcula en la ficha.

@@ -19,7 +19,8 @@ import {
   type Urgencia,
 } from './plazo';
 import { leeJson } from './leeJson';
-import type { Terreno as Medicion } from '../amplify/shared/terreno';
+import type { Entorno, Terreno as Medicion } from '../amplify/shared/terreno';
+import type { Cenotes } from '../amplify/shared/cenotes';
 import {
   NIVELES,
   nivelDeImpacto,
@@ -58,6 +59,10 @@ const CAMPOS = [
   'lng',
   'terreno',
   'impacto',
+  'cenotes',
+  'entorno',
+  'fuente',
+  'modalidad',
   'fechaPublicacion',
   'fechaLimite',
   'fechaLimiteAproximada',
@@ -80,6 +85,9 @@ const escuchaAncho = (avisar: () => void) => {
 };
 const useEscritorio = () =>
   useSyncExternalStore(escuchaAncho, () => matchMedia(ANCHA).matches);
+
+/** De la Gaceta Ecológica de Semarnat: proyecto federal, sin coordenadas. */
+const federal = (a: AvisoBD) => a.fuente === 'gaceta_semarnat';
 
 /** Hectáreas de árboles medidas en el terreno; 0 si no se midió. */
 const haArboles = (a: AvisoBD) =>
@@ -223,23 +231,35 @@ export default function App() {
   }, [avisos, municipio, busqueda]);
   const abiertos = visibles.filter((a) => a.urgencia !== 'cerrado');
   const cerrados = visibles.filter((a) => a.urgencia === 'cerrado');
-  const puntos = useMemo(
-    () =>
-      visibles.flatMap((a) =>
-        a.lat != null && a.lng != null
-          ? [
-              {
-                expediente: a.expediente,
-                lat: a.lat,
-                lng: a.lng,
-                urgencia: a.urgencia,
-                ha: haArboles(a),
-              },
-            ]
-          : [],
-      ),
-    [visibles],
-  );
+  const puntos = useMemo(() => {
+    // Los federales de un mismo municipio comparten el centro: se acomodan en
+    // círculo a su alrededor (~600 m) para que se puedan elegir uno por uno.
+    const enMunicipio = new Map<string, number>();
+    return visibles.flatMap((a) => {
+      if (a.lat == null || a.lng == null) return [];
+      let { lat, lng } = a;
+      if (federal(a)) {
+        const i = enMunicipio.get(a.municipio) ?? 0;
+        enMunicipio.set(a.municipio, i + 1);
+        if (i > 0) {
+          const ang = i * 2.4; // ángulo dorado: no se enciman
+          const r = 0.004 + 0.0012 * Math.sqrt(i);
+          lat += r * Math.sin(ang);
+          lng += r * Math.cos(ang);
+        }
+      }
+      return [
+        {
+          expediente: a.expediente,
+          lat,
+          lng,
+          urgencia: a.urgencia,
+          ha: haArboles(a),
+          federal: federal(a),
+        },
+      ];
+    });
+  }, [visibles]);
 
   // Abrir una ficha agrega una entrada al historial, para que el botón
   // "atrás" del teléfono la cierre en vez de sacar a la persona de Kanan.
@@ -247,7 +267,10 @@ export default function App() {
     setAbierto(exp);
     const url = new URL(location.href);
     url.searchParams.set('aviso', exp);
-    history.pushState({ ficha: true }, '', url);
+    // De una ficha a otra se reemplaza: «Todos los proyectos» (y el botón
+    // atrás del teléfono) regresan a la lista, no a la ficha anterior.
+    if (history.state?.ficha) history.replaceState({ ficha: true }, '', url);
+    else history.pushState({ ficha: true }, '', url);
   }, []);
 
   const cerrar = useCallback(() => {
@@ -288,8 +311,9 @@ export default function App() {
         <h1>Proyectos en consulta pública ambiental en Yucatán</h1>
         <p className="entrada">
           Cuando el Estado publica un proyecto, hay 5 días hábiles para
-          revisarlo en persona y opinar. Aquí ves cuáles son, cuánto tiempo
-          queda y qué monte hay en juego.
+          revisarlo en persona y opinar; en los federales de Semarnat, 10 para
+          pedir una consulta pública. Aquí ves cuáles son, cuánto tiempo queda y
+          qué monte hay en juego.
         </p>
       </header>
 
@@ -380,6 +404,7 @@ export default function App() {
               <li data-urgencia="ultimo">Último día</li>
               <li data-urgencia="cerrado">Cerró</li>
               <li className="leyenda-tamano">Más grande, más árboles</li>
+              <li className="leyenda-federal">Federal, lugar aproximado</li>
             </ul>
           )
         )}
@@ -450,7 +475,7 @@ export default function App() {
                 <p className="vacio">
                   {busqueda
                     ? `Ningún proyecto en consulta coincide con «${busqueda}».`
-                    : `Hoy no hay proyectos en consulta${municipio ? ` en ${municipio}` : ''}. Kanan Lu'um revisa el Diario Oficial cada mañana a las 7.`}
+                    : `Hoy no hay proyectos en consulta${municipio ? ` en ${municipio}` : ''}. Kanan Lu'um revisa el Diario Oficial y la Gaceta de Semarnat cada mañana a las 7.`}
                 </p>
               )}
             </section>
@@ -568,8 +593,11 @@ function TarjetaAbierta({
       </span>
       <span className="tenue">{lugar(a)}</span>
       <Linea aviso={a} />
-      <span className="chip chip-nivel" data-nivel={nivel(a).nivel}>
-        Impacto {nivel(a).nivel}
+      <span className="tarjeta-chips">
+        <span className="chip chip-nivel" data-nivel={nivel(a).nivel}>
+          Impacto {nivel(a).nivel}
+        </span>
+        {federal(a) && <span className="chip chip-federal">Federal</span>}
       </span>
       {arboles > 0 && (
         <span className="tenue">{ha(arboles)} ha de árboles en el terreno</span>
@@ -609,6 +637,7 @@ function TarjetaCerrada({
             {ha(arboles, 0)} ha de árboles
           </span>
         )}
+        {federal(a) && <span className="chip chip-oscuro">Federal</span>}
       </span>
     </button>
   );
@@ -705,8 +734,20 @@ function Ficha({
             <h2 id="ficha-titulo">
               {nombreCorto(a) ?? capital(a.tipoProyecto ?? 'Proyecto')}
             </h2>
-            <p className="ficha-lugar">{lugar(a)}</p>
+            <p className="ficha-lugar">
+              {lugar(a)}
+              {federal(a) && (
+                <span className="tenue">
+                  {' '}
+                  · ubicación aproximada: centro{' '}
+                  {a.localidad ? `de ${a.localidad}` : 'del municipio'}
+                </span>
+              )}
+            </p>
             <p className="chips">
+              {federal(a) && (
+                <span className="chip chip-federal">Federal · Semarnat</span>
+              )}
               <span className="chip chip-plazo" data-urgencia={a.urgencia}>
                 {a.urgencia === 'cerrado'
                   ? 'Consulta cerrada'
@@ -722,7 +763,7 @@ function Ficha({
           </header>
 
           {/* En celular no hay mapa 3D: una imagen fija del terreno. */}
-          {!escritorio && mapa && (
+          {!escritorio && mapa && !federal(a) && (
             <Suspense fallback={<div className="terreno-espera" />}>
               <Terreno
                 key={a.expediente}
@@ -734,7 +775,11 @@ function Ficha({
           )}
 
           <section className="widget" aria-labelledby="w-plazo">
-            <h3 id="w-plazo">Plazo para opinar</h3>
+            <h3 id="w-plazo">
+              {federal(a)
+                ? 'Plazo para pedir consulta pública'
+                : 'Plazo para opinar'}
+            </h3>
             <p className="widget-n" data-urgencia={a.urgencia}>
               {a.urgencia === 'cerrado'
                 ? `Cerró el ${fechaCorta(a.fechaLimite)}`
@@ -744,11 +789,7 @@ function Ficha({
             </p>
             <Linea aviso={a} grande />
             {a.fechaLimiteAproximada && (
-              <p className="widget-nota">
-                Fecha aproximada: el calendario oficial de días inhábiles de ese
-                año aún no se publica. Podría vencer uno o dos días después,
-                nunca antes.
-              </p>
+              <p className="widget-nota">Fecha aproximada</p>
             )}
           </section>
 
@@ -764,22 +805,34 @@ function Ficha({
                     ? `${ha(a.superficieM2 / 10_000)} ha`
                     : `${ha(a.superficieM2, 0)} m²`}
               </p>
-              <p className="widget-nota">Según el aviso</p>
-            </section>
-            <section className="widget" aria-labelledby="w-arb">
-              <h3 id="w-arb">Árboles dentro</h3>
-              <p className="widget-n">{t ? `${ha(arbolesEn(t))} ha` : '—'}</p>
               <p className="widget-nota">
-                {t
-                  ? `${Math.round((100 * arbolesEn(t)) / t.hectareasMedidas)} % del terreno`
-                  : 'No se pudo medir'}
+                {federal(a) ? 'Según la gaceta' : 'Según el aviso'}
               </p>
             </section>
+            {federal(a) ? (
+              <MonteFederal entorno={leeJson<Entorno>(a.entorno)} />
+            ) : (
+              <section className="widget" aria-labelledby="w-arb">
+                <h3 id="w-arb">Árboles dentro</h3>
+                <p className="widget-n">{t ? `${ha(arbolesEn(t))} ha` : '—'}</p>
+                <p className="widget-nota">
+                  {t
+                    ? `${Math.round((100 * arbolesEn(t)) / t.hectareasMedidas)} % del terreno`
+                    : 'No se pudo medir'}
+                </p>
+              </section>
+            )}
           </div>
 
-          <Huella medicion={t} />
+          {federal(a) ? <Zona aviso={a} /> : <Huella medicion={t} />}
+          <CenotesCerca aviso={a} />
           {t && <Cobertura medicion={t} />}
-          {a.urgencia !== 'cerrado' && <ComoOpinar aviso={a} />}
+          {a.urgencia !== 'cerrado' &&
+            (federal(a) ? (
+              <PedirConsulta aviso={a} />
+            ) : (
+              <ComoOpinar aviso={a} />
+            ))}
           <Preguntas aviso={a} />
           <Cercanos aviso={a} avisos={avisos} onAbrir={onAbrir} />
 
@@ -828,7 +881,8 @@ function Ficha({
               target="_blank"
               rel="noopener"
             >
-              Aviso original, pág. {a.pagina}
+              {federal(a) ? 'Gaceta de Semarnat' : 'Aviso original'}, pág.{' '}
+              {a.pagina}
             </a>
           </div>
         </>
@@ -884,16 +938,17 @@ function Huella({ medicion: t }: { medicion: Medicion | null | undefined }) {
           </li>
         )}
       </ul>
-      <p className="widget-nota">
-        Estimación con imágenes de satélite, no una predicción oficial. El aviso
-        no dice cuánto se desmontará: eso viene en la Manifestación de Impacto
-        Ambiental.
-      </p>
     </section>
   );
 }
 
-const nivel = (a: AvisoBD) => nivelDeImpacto({ ...a, terreno: medicion(a) });
+const nivel = (a: AvisoBD) =>
+  nivelDeImpacto({
+    ...a,
+    terreno: medicion(a),
+    cenotes: leeJson<Cenotes>(a.cenotes),
+    entorno: leeJson<Entorno>(a.entorno),
+  });
 
 /**
  * Qué tan grave podría ser: el nivel sale de reglas fijas (con sus razones a
@@ -907,7 +962,12 @@ function Gravedad({
   aviso: AvisoBD;
   medicion: Medicion | null | undefined;
 }) {
-  const n = nivelDeImpacto({ ...a, terreno: t });
+  const n = nivelDeImpacto({
+    ...a,
+    terreno: t,
+    cenotes: leeJson<Cenotes>(a.cenotes),
+    entorno: leeJson<Entorno>(a.entorno),
+  });
   const imp = leeJson<Impacto>(a.impacto);
   const paso = NIVELES.indexOf(n.nivel);
   return (
@@ -929,11 +989,6 @@ function Gravedad({
           <li key={r}>{r}</li>
         ))}
       </ul>
-      {imp && (
-        <p className="widget-nota">
-          Explicación redactada con IA a partir del aviso; no es un dictamen.
-        </p>
-      )}
     </section>
   );
 }
@@ -953,10 +1008,53 @@ function Preguntas({ aviso: a }: { aviso: AvisoBD }) {
           </li>
         ))}
       </ul>
-      <p className="widget-nota">
-        Sugeridas por IA a partir del aviso. La MIA es el estudio que el
-        promovente entrega; sus capítulos pueden llamarse un poco distinto.
+    </section>
+  );
+}
+
+const km = (m: number) =>
+  m < 1000
+    ? `${m} m`
+    : `${(m / 1000).toLocaleString('es-MX', { maximumFractionDigits: 1 })} km`;
+
+/**
+ * Cenotes conocidos dentro y alrededor. El atlas tiene una parte de los
+ * cenotes de Yucatán: nunca se dice que no hay, solo que no se conocen.
+ */
+function CenotesCerca({ aviso: a }: { aviso: AvisoBD }) {
+  const c = leeJson<Cenotes>(a.cenotes);
+  if (!c) return null;
+  const n = c.lista.length;
+  const donde = c.desdePunto
+    ? `a menos de ${km(c.radioM)} del punto aproximado del proyecto`
+    : `dentro del terreno o a menos de ${km(c.radioM)}`;
+  return (
+    <section className="widget" aria-labelledby="w-cenotes">
+      <h3 id="w-cenotes">Cenotes cerca</h3>
+      <p className="widget-n cenotes-n">
+        {n === 0 ? 'Ninguno conocido' : n === 1 ? '1 cenote' : `${n} cenotes`}
       </p>
+      <p>
+        {n === 0
+          ? `No hay cenotes registrados ${donde}.`
+          : c.dentro
+            ? `${c.dentro === 1 ? 'Uno está' : `${c.dentro} están`} dentro del terreno.`
+            : `Conocidos ${donde}.`}
+        {n === 0 &&
+          c.masCercano &&
+          ` El más cercano es ${c.masCercano.nombre}, a ${km(c.masCercano.distanciaM)}.`}
+      </p>
+      {n > 0 && (
+        <ul className="clases">
+          {c.lista.slice(0, 6).map((x) => (
+            <li key={`${x.nombre}${x.lng}`}>
+              <i className="punto-cenote" />
+              {x.nombre}
+              <span>{x.distanciaM ? km(x.distanciaM) : 'dentro'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -974,7 +1072,43 @@ const CLASE: Record<string, { nombre: string; color: string }> = {
   manglar: { nombre: 'Manglar', color: '#1f6b5a' },
 };
 
-function Cobertura({ medicion: t }: { medicion: Medicion }) {
+function Cobertura({
+  medicion: t,
+  enZona,
+}: {
+  medicion: Pick<Medicion, 'clases' | 'fuente' | 'hectareasMedidas'>;
+  /** En la zona de un federal: porcentajes, no hectáreas del terreno. */
+  enZona?: boolean;
+}) {
+  if (enZona)
+    return (
+      <>
+        <span className="barra" aria-hidden="true">
+          {t.clases.map((c) => (
+            <i
+              key={c.clase}
+              style={{
+                flexGrow: c.hectareas,
+                background: CLASE[c.clase]?.color,
+              }}
+            />
+          ))}
+        </span>
+        <ul className="clases">
+          {t.clases
+            .filter((c) => c.hectareas / t.hectareasMedidas >= 0.01)
+            .map((c) => (
+              <li key={c.clase}>
+                <i style={{ background: CLASE[c.clase]?.color }} />
+                {CLASE[c.clase]?.nombre ?? c.clase}
+                <span>
+                  {Math.round((100 * c.hectareas) / t.hectareasMedidas)} %
+                </span>
+              </li>
+            ))}
+        </ul>
+      </>
+    );
   return (
     <section className="widget" aria-labelledby="w-hoy">
       <h3 id="w-hoy">Qué hay hoy en el terreno</h3>
@@ -998,10 +1132,82 @@ function Cobertura({ medicion: t }: { medicion: Medicion }) {
           </li>
         ))}
       </ul>
-      <p className="widget-nota">
-        Satélite {t.fuente.nombre} {t.fuente.anio}, cuadros de{' '}
-        {t.fuente.resolucionM} m.
+    </section>
+  );
+}
+
+/** La tarjeta chica junto a «Superficie», para un proyecto federal. */
+function MonteFederal({ entorno: e }: { entorno: Entorno | null }) {
+  const declarado = e?.desmonteDeclaradoHa;
+  const estimado = e?.arbolesEstimadosHa;
+  return (
+    <section className="widget" aria-labelledby="w-arb">
+      <h3 id="w-arb">{declarado ? 'Desmonte' : 'Monte en juego'}</h3>
+      <p className="widget-n">
+        {declarado
+          ? `${ha(declarado)} ha`
+          : estimado != null
+            ? `~${ha(estimado)} ha`
+            : '—'}
       </p>
+      <p className="widget-nota">
+        {declarado
+          ? 'Lo declara la gaceta'
+          : estimado != null
+            ? 'Estimación, ver abajo'
+            : 'No se puede estimar'}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Lo que hay alrededor de un proyecto federal, cuyo terreno exacto no se
+ * publica. Primero lo que la gaceta declara; luego una estimación dicha como
+ * tal; al final, qué ve el satélite en la zona.
+ */
+function Zona({ aviso: a }: { aviso: AvisoBD }) {
+  const e = leeJson<Entorno>(a.entorno);
+  const lugar = a.localidad ?? `el centro de ${a.municipio}`;
+  if (!e)
+    return (
+      <section className="widget widget-oscuro" aria-labelledby="w-zona">
+        <h3 id="w-zona">Monte en la zona</h3>
+        <p>
+          La gaceta no publica el terreno y el satélite no respondió al medir la
+          zona. Las cifras reales vienen en la Manifestación de Impacto
+          Ambiental.
+        </p>
+      </section>
+    );
+  return (
+    <section className="widget widget-oscuro" aria-labelledby="w-zona">
+      <h3 id="w-zona">Monte en la zona</h3>
+      {e.desmonteDeclaradoHa ? (
+        <p>
+          La gaceta dice que se pide cambiar el uso de suelo forestal de{' '}
+          <strong>{ha(e.desmonteDeclaradoHa)} ha</strong>
+          {e.vegetacion ? `, con ${e.vegetacion}` : ''}: es monte que se
+          desmontaría.
+        </p>
+      ) : e.arbolesEstimadosHa != null && a.superficieM2 ? (
+        <p>
+          <strong>Estimación:</strong> en {km(e.radioM)} alrededor de {lugar},
+          el{' '}
+          {Math.round((100 * (e.arbolesEstimadosHa * 10_000)) / a.superficieM2)}{' '}
+          % de lo que no está construido ni es agua es monte (árboles o
+          manglar). Si el predio de {ha(a.superficieM2 / 10_000)} ha se parece a
+          su alrededor, serían unas{' '}
+          <strong>{ha(e.arbolesEstimadosHa)} ha de monte</strong>. La cifra real
+          viene en la Manifestación de Impacto Ambiental.
+        </p>
+      ) : (
+        <p>
+          La gaceta no dice la superficie, así que no se puede estimar cuánto
+          monte hay en el predio.
+        </p>
+      )}
+      <Cobertura medicion={e} enZona />
     </section>
   );
 }
@@ -1027,6 +1233,34 @@ function ComoOpinar({ aviso: a }: { aviso: Aviso }) {
         <li>
           Entrega por escrito tus observaciones o las medidas que propones para
           prevenir o reducir los daños.
+        </li>
+      </ol>
+    </section>
+  );
+}
+
+/**
+ * Proyectos federales: no hay consulta si nadie la pide. Cualquier persona de
+ * la comunidad puede pedirla por escrito dentro de 10 días desde la gaceta
+ * (Reglamento de la LGEEPA en materia de impacto ambiental, art. 40).
+ */
+function PedirConsulta({ aviso: a }: { aviso: Aviso }) {
+  return (
+    <section className="widget" aria-labelledby="w-pedir">
+      <h3 id="w-pedir">Cómo pedir la consulta pública</h3>
+      <p>
+        En los proyectos federales la consulta pública no es automática: solo se
+        hace si alguien de la comunidad la pide.
+      </p>
+      <ol className="pasos">
+        <li>
+          Escribe una solicitud dirigida a la Semarnat con el proyecto y su
+          clave, <strong>{a.expediente}</strong>, y por qué pides la consulta.
+        </li>
+        <li>Pon tu nombre y tu domicilio: la ley los pide.</li>
+        <li>
+          Entrégala en la Oficina de Representación de Semarnat en Yucatán, en
+          Mérida, antes del {fechaLarga(a.fechaLimite)}.
         </li>
       </ol>
     </section>
@@ -1100,8 +1334,11 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * muestra tal cual en la ficha, como "Nombre en el aviso", pero no de título.
  */
 function nombreCorto(a: AvisoBD) {
-  const n = a.nombreProyecto?.trim();
-  if (!n || n.length > 45) return null;
+  let n = a.nombreProyecto?.trim();
+  // La gaceta escribe todo en mayúsculas y con nombres largos y descriptivos
+  // («VIALIDADES Y URBANIZACIÓN DE CIUDAD BIENESTAR»): vale la pena mostrarlos.
+  if (n && federal(a) && n === n.toUpperCase()) n = capital(n.toLowerCase());
+  if (!n || n.length > (federal(a) ? 70 : 45)) return null;
   if (a.tipoProyecto && normal(n).includes(normal(a.tipoProyecto))) return null;
   return n;
 }
@@ -1120,7 +1357,9 @@ function ligaWhatsApp(a: Aviso) {
   const plazo =
     a.urgencia === 'cerrado'
       ? `La consulta cerró el ${fechaLarga(a.fechaLimite)}.`
-      : `Hay hasta el ${fechaLarga(a.fechaLimite)} para revisarlo en persona en la Secretaría de Desarrollo Sustentable (${SDS.direccion}).`;
+      : federal(a)
+        ? `Es un proyecto federal: hay hasta el ${fechaLarga(a.fechaLimite)} para pedir por escrito a la Semarnat una consulta pública.`
+        : `Hay hasta el ${fechaLarga(a.fechaLimite)} para revisarlo en persona en la Secretaría de Desarrollo Sustentable (${SDS.direccion}).`;
   const texto = `Proyecto en consulta pública ambiental en ${lugar(a)}: ${titulo(a)}. ${plazo}\n\nDetalles y aviso oficial en Kanan Lu'um: ${liga}`;
   return `https://wa.me/?text=${encodeURIComponent(texto)}`;
 }

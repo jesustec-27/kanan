@@ -19,6 +19,7 @@
   --arbol: #3f7a35;
   --ambar: #e0a526;
   --whatsapp: #136c3d;
+  --agua: #1f9bd7;
   --radio: 1.5rem;
   --radio-chico: 1rem;
   --u: var(--piedra);
@@ -319,8 +320,13 @@ h1 {
 .leyenda .leyenda-tamano::before {
   width: 1em;
   height: 1em;
-  background: transparent;
-  border: 2px solid var(--tinta);
+  background: var(--piedra);
+}
+
+/* Hueco, como el punto de un proyecto federal en el mapa. */
+.leyenda .leyenda-federal::before {
+  background: #fff;
+  border: 3px solid var(--piedra);
 }
 
 /* "Hoy" / "Si se desmonta", abajo al centro del mapa */
@@ -926,6 +932,20 @@ input[type='search']:hover {
   display: block;
   margin-top: 0.15rem;
   font-size: 0.875rem;
+}
+
+.cenotes-n {
+  color: #0d6f9e;
+}
+
+.punto-cenote {
+  border-radius: 50% !important;
+  background: var(--agua);
+}
+
+.chip-federal {
+  color: #fff !important;
+  background: var(--tinta) !important;
 }
 
 .chip-nivel {

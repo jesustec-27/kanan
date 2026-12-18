@@ -15,6 +15,7 @@ import type { Schema } from '../amplify/data/resource';
 import { poligonoEnLatLng } from '../amplify/shared/coordenadas';
 import type { Urgencia } from './plazo';
 import { albarrada, arboles, VACIO } from './terreno3d';
+import type { Cenotes } from '../amplify/shared/cenotes';
 import type { CeldasArboles } from '../amplify/shared/terreno';
 import { leeJson } from './leeJson';
 
@@ -25,12 +26,21 @@ export type Punto = {
   urgencia: Urgencia;
   /** Hectáreas de árboles medidas en el terreno; 0 si no se pudo medir. */
   ha: number;
+  /** Proyecto federal: ubicación aproximada, se dibuja hueco. */
+  federal?: boolean;
 };
 
 /** El proyecto que se ve en 3D (solo en computadora). */
 export type Foco = Pick<
   Schema['Aviso']['type'],
-  'expediente' | 'coordenadasUtm' | 'superficieM2' | 'lat' | 'lng'
+  | 'expediente'
+  | 'coordenadasUtm'
+  | 'superficieM2'
+  | 'lat'
+  | 'lng'
+  | 'cenotes'
+  | 'fuente'
+  | 'entorno'
 >;
 
 const client = generateClient<Schema>();
@@ -59,6 +69,8 @@ const ALTO_MURO = 6;
 const VERDE = '#4a7d36';
 const KANKAB = '#b3401f';
 const AMBAR = '#e0a526';
+// Azul agua, distinto del verde azulado de «3 días o más» en los puntos.
+const CENOTE = '#1f9bd7';
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 type Props = {
@@ -176,6 +188,71 @@ export default function Mapa({
           'fill-extrusion-opacity': 1,
         },
       });
+      // Cenotes conocidos del terreno enfocado (amplify/shared/cenotes.ts).
+      // Predio de un proyecto federal: del tamaño que dice la gaceta, en su
+      // lugar aproximado (su terreno no se publica).
+      m.addSource('zona', { type: 'geojson', data: VACIO });
+      m.addLayer({
+        id: 'zona-relleno',
+        type: 'fill',
+        source: 'zona',
+        paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.15 },
+      });
+      m.addLayer({
+        id: 'zona',
+        type: 'line',
+        source: 'zona',
+        paint: {
+          'line-color': '#ffffff',
+          'line-width': 2.5,
+          'line-dasharray': [2, 2],
+        },
+      });
+      m.addLayer({
+        id: 'zona-nombre',
+        type: 'symbol',
+        source: 'zona',
+        layout: {
+          'symbol-placement': 'line',
+          'text-field': 'Tamaño del predio, lugar aproximado',
+          'text-size': 13,
+        },
+        paint: {
+          'text-color': '#ffffff',
+          'text-halo-color': '#1b2a24',
+          'text-halo-width': 1.5,
+        },
+      });
+      m.addSource('cenotes', { type: 'geojson', data: VACIO });
+      m.addLayer({
+        id: 'cenotes',
+        type: 'circle',
+        source: 'cenotes',
+        paint: {
+          'circle-radius': 7,
+          'circle-color': CENOTE,
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 2,
+          'circle-pitch-alignment': 'map',
+        },
+      });
+      m.addLayer({
+        id: 'cenotes-nombre',
+        type: 'symbol',
+        source: 'cenotes',
+        layout: {
+          'text-field': ['get', 'nombre'],
+          'text-size': 13,
+          'text-offset': [0, 1.2],
+          'text-anchor': 'top',
+          'text-optional': true,
+        },
+        paint: {
+          'text-color': '#ffffff',
+          'text-halo-color': CENOTE,
+          'text-halo-width': 1.5,
+        },
+      });
       m.addSource('avisos', { type: 'geojson', data: geojson([]) });
       m.addLayer({
         id: 'avisos',
@@ -192,9 +269,20 @@ export default function Mapa({
             14,
             20,
           ],
-          'circle-color': ['get', 'color'],
-          'circle-stroke-color': '#ffffff',
-          'circle-stroke-width': 2.5,
+          // Hueco = federal, en el centro de su municipio (aproximado).
+          'circle-color': [
+            'case',
+            ['get', 'federal'],
+            '#ffffff',
+            ['get', 'color'],
+          ],
+          'circle-stroke-color': [
+            'case',
+            ['get', 'federal'],
+            ['get', 'color'],
+            '#ffffff',
+          ],
+          'circle-stroke-width': ['case', ['get', 'federal'], 4, 2.5],
         },
       });
       m.on('click', 'avisos', (e) => {
@@ -208,7 +296,7 @@ export default function Mapa({
       );
       m.on('mouseleave', 'avisos', () => (m.getCanvas().style.cursor = ''));
       mapa.current = m;
-      if (!enfocado.current) pinta(m, ultimos.current, false);
+      pinta(m, ultimos.current, false, !enfocado.current);
       setListo(true);
     });
     return () => {
@@ -220,7 +308,7 @@ export default function Mapa({
   }, [region, llave, satelite]);
 
   useEffect(() => {
-    if (mapa.current && !enfocado.current) pinta(mapa.current, puntos, true);
+    if (mapa.current) pinta(mapa.current, puntos, true, !enfocado.current);
   }, [puntos]);
 
   // Al elegir un proyecto, la cámara baja a su terreno: la albarrada en la
@@ -233,21 +321,67 @@ export default function Mapa({
     const fuente = (id: string) => m.getSource(id) as GeoJSONSource;
     fuente('celdas').setData(VACIO);
     fuente('borde').setData(VACIO);
+    const cenotes = f ? (leeJson<Cenotes>(f.cenotes)?.lista ?? []) : [];
+    fuente('cenotes').setData({
+      type: 'FeatureCollection',
+      features: cenotes.map((c) => ({
+        type: 'Feature',
+        properties: { nombre: c.nombre },
+        geometry: { type: 'Point', coordinates: [c.lng, c.lat] },
+      })),
+    });
+    const anillo =
+      f && poligonoEnLatLng(leeJson(f.coordenadasUtm), f.superficieM2);
+    // Con terreno, el punto se esconde (la albarrada lo sustituye); sin
+    // terreno se queda, para ver dónde cae respecto a los cenotes.
     m.setFilter(
       'avisos',
-      f ? ['!=', ['get', 'expediente'], f.expediente] : null,
+      f && anillo ? ['!=', ['get', 'expediente'], f.expediente] : null,
+    );
+    const federal =
+      f?.fuente === 'gaceta_semarnat' && f.lat != null && f.lng != null;
+    // Un círculo con el área del predio: da idea de su tamaño real. Sin
+    // superficie no se dibuja nada, solo el punto.
+    const zona =
+      federal && f.superficieM2
+        ? circulo(f.lng!, f.lat!, Math.sqrt(f.superficieM2 / Math.PI))
+        : null;
+    fuente('zona').setData(
+      zona
+        ? {
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'Polygon', coordinates: [zona] },
+          }
+        : VACIO,
     );
     if (!f) {
       fuente('albarrada').setData(VACIO);
       pinta(m, ultimos.current, true);
       return;
     }
-    const anillo = poligonoEnLatLng(leeJson(f.coordenadasUtm), f.superficieM2);
+    if (federal) {
+      // Se ve el predio con algo de su alrededor (al menos 600 m).
+      fuente('albarrada').setData(VACIO);
+      const caja = new LngLatBounds();
+      for (const p of zona ?? []) caja.extend(p);
+      for (const p of circulo(f.lng!, f.lat!, 600)) caja.extend(p);
+      const camara = m.cameraForBounds(caja, {
+        padding: { top: 60, bottom: 60, left: 60, right: 60 },
+        bearing: -15,
+        pitch: 45,
+        maxZoom: 16,
+      });
+      if (camara) m.flyTo({ ...camara, pitch: 45, duration: 2000 });
+      return;
+    }
     fuente('albarrada').setData(albarrada(anillo));
     const caja = new LngLatBounds();
     if (anillo) for (const p of anillo) caja.extend(p);
     else if (f.lat != null && f.lng != null)
       caja.extend([f.lng, f.lat]).extend([f.lng + 0.006, f.lat + 0.006]);
+    // Que se vean también los cenotes de alrededor.
+    for (const c of cenotes) caja.extend([c.lng, c.lat]);
     if (!caja.isEmpty()) {
       const camara = m.cameraForBounds(caja, {
         // Abajo queda el control "Hoy / Si se desmonta".
@@ -317,12 +451,25 @@ export default function Mapa({
 }
 
 // Pinta los puntos y encuadra el mapa en ellos: al cargar y al filtrar por
-// municipio, para que no se amontonen en Mérida a la escala del estado.
-function pinta(m: MapaGL, puntos: Punto[], animar: boolean) {
+// municipio, para que no se amontonen en Mérida a la escala del estado. Con un
+// proyecto enfocado solo pinta: la cámara es del proyecto.
+/** Un círculo de `radioM` metros, cerrado, como lista de [lng, lat]. */
+function circulo(lng: number, lat: number, radioM: number) {
+  const mLng = 111_320 * Math.cos((lat * Math.PI) / 180);
+  return Array.from({ length: 65 }, (_, i) => {
+    const a = (i / 64) * 2 * Math.PI;
+    return [
+      lng + (radioM * Math.cos(a)) / mLng,
+      lat + (radioM * Math.sin(a)) / 110_574,
+    ] as [number, number];
+  });
+}
+
+function pinta(m: MapaGL, puntos: Punto[], animar: boolean, encuadra = true) {
   (m.getSource('avisos') as GeoJSONSource | undefined)?.setData(
     geojson(puntos),
   );
-  if (!puntos.length) return;
+  if (!puntos.length || !encuadra) return;
   const caja = new LngLatBounds();
   for (const p of puntos) caja.extend([p.lng, p.lat]);
   // Al filtrar, el mapa vuela al municipio en vez de saltar. MapLibre omite la
@@ -355,6 +502,7 @@ function geojson(puntos: Punto[]): Parameters<GeoJSONSource['setData']>[0] {
           expediente: p.expediente,
           color: COLOR[p.urgencia],
           ha: p.ha,
+          federal: Boolean(p.federal),
         },
       })),
   };

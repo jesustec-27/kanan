@@ -9,7 +9,8 @@
  *    preguntas para la MIA. Se le dan los hechos (FICHAS, escritas y revisadas
  *    a mano) para que adapte, no para que invente.
  */
-import type { Terreno } from './terreno';
+import type { Cenotes } from './cenotes';
+import type { Entorno, Terreno } from './terreno';
 
 type Ficha = {
   /** Cuánto pesa el tipo de proyecto por sí solo: 0, 1 o 2 puntos. */
@@ -112,6 +113,34 @@ export const FICHAS: Record<string, Ficha> = {
       ACUIFERO,
     ],
   },
+  'parque solar': {
+    peso: 1,
+    porque: 'Un parque solar desmonta superficies muy grandes.',
+    hechos: [
+      'Para instalar los paneles se quita la vegetación de todo el terreno, muchas veces cientos de hectáreas de monte.',
+      'Sin vegetación, la lluvia arrastra el suelo y la fauna pierde su refugio y sus pasos.',
+      ACUIFERO,
+    ],
+  },
+  infraestructura: {
+    peso: 1,
+    porque: 'Las obras de infraestructura abren y cubren terreno con concreto.',
+    hechos: [
+      'Carreteras, vías, puertos y urbanizaciones desmontan una franja o un terreno completo y cambian por dónde corre el agua de lluvia.',
+      'Las vías largas parten el monte en pedazos: la fauna ya no puede cruzar de un lado al otro.',
+      ACUIFERO,
+    ],
+  },
+  'desarrollo costero': {
+    peso: 1,
+    porque: 'Construir en la costa afecta la duna, el manglar y la playa.',
+    hechos: [
+      'La duna costera y su vegetación frenan la erosión y protegen a los pueblos de las marejadas y los huracanes; construir sobre ella la debilita.',
+      'Detrás de la costa de Yucatán hay ciénagas y manglares, protegidos por ley.',
+      'En las playas de Yucatán anidan tortugas marinas; las luces y las construcciones las ahuyentan.',
+      ACUIFERO,
+    ],
+  },
   otro: {
     peso: 1,
     porque: 'No se sabe bien qué tipo de proyecto es.',
@@ -132,7 +161,8 @@ const arboles = (c?: { clases: { clase: string; hectareas: number }[] }) =>
 
 /**
  * Puntos: tipo (0-2) + tamaño (0-2) + árboles en juego (0-2) + manglar o
- * humedal (2). 0-1 bajo, 2-3 medio, 4-5 alto, 6 o más muy alto.
+ * humedal (2) + cenotes (2 si hay uno dentro, 1 si hay uno a menos de 1 km).
+ * 0-1 bajo, 2-3 medio, 4-5 alto, 6 o más muy alto.
  *
  * ponytail: umbrales elegidos por Kanan, no una norma oficial; la ficha lo
  * dice. Si un especialista los revisa, se cambian aquí y nada más.
@@ -141,6 +171,8 @@ export function nivelDeImpacto(a: {
   tipoProyecto?: string | null;
   superficieM2?: number | null;
   terreno?: Terreno | null;
+  cenotes?: Cenotes | null;
+  entorno?: Entorno | null;
 }): { nivel: Nivel; puntos: number; razones: string[] } {
   const ficha = fichaDe(a.tipoProyecto);
   let puntos = ficha.peso;
@@ -178,9 +210,52 @@ export function nivelDeImpacto(a: {
         'El satélite ve manglar o humedal en el terreno, zonas protegidas por ley.',
       );
     }
+  } else if (a.entorno) {
+    // Proyecto federal: solo cuenta lo que la gaceta declara y lo que hay
+    // en la zona; el estimado de árboles es una suposición y no suma.
+    const e = a.entorno;
+    const d = e.desmonteDeclaradoHa ?? 0;
+    if (d >= 5) {
+      puntos += d >= 30 ? 2 : 1;
+      razones.push(
+        `La gaceta dice que se pide desmontar ${haTxt(d)} ha${e.vegetacion ? ` de ${e.vegetacion}` : ''}.`,
+      );
+    }
+    // Al menos 2 % de la zona: unos cuantos cuadros sueltos son ruido.
+    const sensible = e.clases
+      .filter((c) => c.clase === 'manglar' || c.clase === 'humedal')
+      .reduce((s, c) => s + c.hectareas, 0);
+    if (sensible / e.hectareasMedidas >= 0.02) {
+      puntos += 1;
+      razones.push(
+        `El satélite ve manglar o humedal a menos de ${e.radioM / 1000} km del punto aproximado.`,
+      );
+    }
+    razones.push(
+      'El terreno exacto no se publica: el nivel toma el tipo, el tamaño y lo que dice la gaceta.',
+    );
   } else {
     razones.push(
       'No se pudo medir el terreno: el nivel solo toma en cuenta el tipo y el tamaño.',
+    );
+  }
+
+  // Cenotes de una zona amplia (más de 1 km, proyectos federales) se
+  // muestran, pero no suben el nivel: el terreno puede estar lejos de ellos.
+  const c = a.cenotes && a.cenotes.radioM <= 1000 ? a.cenotes : null;
+  if (c?.dentro) {
+    puntos += 2;
+    razones.push(
+      c.dentro === 1
+        ? 'Hay un cenote conocido dentro del terreno.'
+        : `Hay ${c.dentro} cenotes conocidos dentro del terreno.`,
+    );
+  } else if (c?.cerca) {
+    puntos += 1;
+    razones.push(
+      c.cerca === 1
+        ? `Hay un cenote conocido a menos de ${c.radioM / 1000} km del terreno.`
+        : `Hay ${c.cerca} cenotes conocidos a menos de ${c.radioM / 1000} km del terreno.`,
     );
   }
 
@@ -227,7 +302,7 @@ Reglas estrictas:
 - Usa solo los datos y los HECHOS que recibes. No inventes cifras, distancias, cenotes, especies ni lugares que no estén en los datos.
 - Habla de lo que PUEDE pasar ("puede", "podría"), nunca afirmes que el proyecto causará un daño: eso lo decide la revisión de la MIA.
 - No digas que el proyecto ya tiene medidas, que es seguro o que el daño se puede evitar: no lo sabes, eso viene en la MIA.
-- No digas que hay cenotes, pozos o poblados "cercanos": no sabes dónde están. Habla del agua del subsuelo en general.
+- Solo menciona cenotes si vienen en los datos ("Cenotes conocidos…"), con su nombre y distancia tal como vienen. Si no vienen, no digas que hay ni que no hay cenotes. Nunca inventes pozos o poblados "cercanos".
 - De 4 a 6 preguntas. Cada una debe ser específica de ESTE proyecto: usa sus números (hectáreas, árboles) y su tipo. Nada genérico como "¿es bueno el proyecto?".
 - Si hay árboles medidos dentro del terreno, una pregunta debe decir esas hectáreas y pedir cuántas se van a desmontar y cuántas se conservan.
 - Si el texto del aviso da cantidades (casas, lotes, animales, locales), úsalas tal como vienen.
@@ -243,9 +318,13 @@ export function datosParaImpacto(a: {
   localidad?: string | null;
   superficieM2?: number | null;
   terreno?: Terreno | null;
+  cenotes?: Cenotes | null;
+  entorno?: Entorno | null;
   textoOriginal?: string | null;
 }) {
   const t = a.terreno;
+  const c = a.cenotes;
+  const e = a.entorno;
   const lineas = [
     `Tipo de proyecto: ${a.tipoProyecto ?? 'desconocido'}`,
     a.nombreProyecto && `Nombre: ${a.nombreProyecto}`,
@@ -256,9 +335,22 @@ export function datosParaImpacto(a: {
     t && `Árboles medidos dentro del terreno: ${haTxt(arboles(t))} ha`,
     t
       ? `Satélite, dentro del terreno: ${t.clases.map((c) => `${c.clase} ${haTxt(c.hectareas)} ha`).join(', ')}`
-      : 'El terreno no se pudo medir con satélite.',
+      : e
+        ? `El terreno exacto no se publica. Satélite, en ${e.radioM / 1000} km alrededor del centro de ${e.lugar} (zona, no el terreno): ${e.clases.map((c) => `${c.clase} ${Math.round((c.hectareas / e.hectareasMedidas) * 100)} %`).join(', ')}`
+        : 'El terreno no se pudo medir con satélite.',
+    e?.desmonteDeclaradoHa &&
+      `La gaceta declara cambio de uso de suelo forestal en ${haTxt(e.desmonteDeclaradoHa)} ha${e.vegetacion ? ` de ${e.vegetacion}` : ''}`,
     t?.alrededor &&
       `Satélite, franja de ${t.alrededor.distanciaM} m alrededor: ${haTxt(arboles(t.alrededor))} ha de árboles`,
+    c?.lista.length &&
+      `Cenotes conocidos ${c.desdePunto ? `a menos de ${c.radioM} m del punto aproximado` : `dentro del terreno o a menos de ${c.radioM} m`}: ${c.lista
+        .slice(0, 8)
+        .map((x) =>
+          x.distanciaM
+            ? `${x.nombre} (a ${x.distanciaM} m)`
+            : `${x.nombre} (dentro)`,
+        )
+        .join(', ')}`,
     `HECHOS sobre este tipo de proyecto:\n- ${fichaDe(a.tipoProyecto).hechos.join('\n- ')}`,
     a.textoOriginal &&
       `Texto del aviso (OCR):\n${a.textoOriginal.slice(0, 4000)}`,
