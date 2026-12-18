@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Schema } from '../amplify/data/resource';
+import type { Terreno as Medicion } from '../amplify/shared/terreno';
 import { poligonoEnLatLng, type Vertice } from '../amplify/shared/coordenadas';
 
 type Llave = { region: string; llave: string };
@@ -70,7 +71,67 @@ export default function Terreno({
           : 'Zona aproximada: las coordenadas del aviso no se leyeron bien y el terreno no se dibuja. El punto amarillo es el centro estimado.'}{' '}
         La imagen de satélite puede tener meses o años.
       </figcaption>
+      {orilla && <Cobertura crudo={aviso.terreno} />}
     </figure>
+  );
+}
+
+// Cómo se dice cada clase de WorldCover después de "X ha".
+const NOMBRES: Record<string, string> = {
+  arboles: 'de árboles',
+  matorral: 'de matorral',
+  pastizal: 'de pastizal',
+  cultivo: 'de cultivo',
+  construido: 'con construcciones',
+  suelo_desnudo: 'de suelo sin vegetación',
+  agua: 'de agua',
+  humedal: 'de humedal',
+  manglar: 'de manglar',
+};
+
+const ha = (n: number) =>
+  n.toLocaleString('es-MX', { maximumFractionDigits: 1 });
+
+/**
+ * Lo que el satélite ve hoy dentro del terreno. El dato principal son los
+ * árboles, porque es lo que se desmonta; si no hay, la cobertura más grande.
+ */
+function Cobertura({ crudo }: { crudo: unknown }) {
+  let t: Medicion | null = null;
+  try {
+    t = typeof crudo === 'string' ? JSON.parse(crudo) : (crudo as Medicion);
+  } catch {
+    return null;
+  }
+  if (!t?.clases?.length) return null;
+  const arboles = t.clases.find((c) => c.clase === 'arboles');
+  const principal = arboles ?? t.clases[0];
+  const resto = t.clases.filter((c) => c !== principal);
+  const porcentaje = Math.round(
+    (100 * principal.hectareas) / t.hectareasMedidas,
+  );
+  return (
+    <div className="cobertura">
+      <p className="cobertura-dato">
+        <span className="cobertura-n">{ha(principal.hectareas)} ha</span>{' '}
+        {NOMBRES[principal.clase]} en el terreno, el {porcentaje} %.
+      </p>
+      {!arboles && <p>El satélite no ve árboles en este terreno.</p>}
+      {resto.length > 0 && (
+        <p>
+          Además:{' '}
+          {resto
+            .map((c) => `${ha(c.hectareas)} ha ${NOMBRES[c.clase]}`)
+            .join(', ')}
+          .
+        </p>
+      )}
+      <p className="cobertura-fuente">
+        Medido con imágenes de satélite ({t.fuente.nombre} {t.fuente.anio},
+        cuadros de {t.fuente.resolucionM} m). «Árboles» incluye monte que volvió
+        a crecer: no distingue selva madura de vegetación joven.
+      </p>
+    </div>
   );
 }
 

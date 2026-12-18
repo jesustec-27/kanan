@@ -570,3 +570,28 @@ input[type='search'] {
   margin: 1rem -1.25rem 0;
   background: var(--monte);
 }
+
+.cobertura {
+  margin: 0.75rem 1.25rem 0;
+}
+
+.cobertura p {
+  margin: 0 0 0.35rem;
+}
+
+.cobertura-dato {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.cobertura-n {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--monte);
+  font-variant-numeric: tabular-nums;
+}
+
+.cobertura-fuente {
+  color: var(--tenue);
+  font-size: 0.9375rem;
+}

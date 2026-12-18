@@ -67,3 +67,10 @@ producción, mapa con mosaicos y fichas sin errores en la consola.
 aviso y lista de otros proyectos a menos de 10 km. No se usó el skill
 `aws-amplify`: el cambio es solo del frontend y usa la llave de mapas que ya
 existía (ya permitía `geo-maps:GetStaticMap`); no se tocó el backend.
+
+**2026-12-17 (lo que hay en el terreno).** La función diaria mide con
+ESA WorldCover las hectáreas de árboles y otras coberturas dentro del polígono
+de cada aviso; nuevo campo `terreno` en `Aviso`. Sí se usó el skill
+`aws-amplify` (referencia de funciones Gen 2: dependencias que empaqueta el
+build, tiempo de espera y memoria). Probado primero en la sandbox
+(`ampx sandbox --once` y recálculo de los 11 avisos) antes de subir a `main`.

@@ -114,9 +114,14 @@ Lo que se aprende:
    pasan; los otros 2 (MIA-169/2025 y 245/2025, tablas revueltas por el OCR)
    muestran solo la zona aproximada y lo dicen. La misma comprobación deberá
    usarse antes de medir vegetación en un polígono.
-2. **Prueba de concepto** sobre 2 avisos reales (Tágora en Conkal y la granja de
-   Samahil): hectáreas de vegetación con WorldCover y pérdida previa con Hansen,
-   comparadas a ojo contra la imagen de satélite.
+2. **Hecho (17 dic):** la función diaria mide la cobertura con WorldCover
+   (`amplify/shared/terreno.ts`) y la guarda en `Aviso.terreno`; la ficha
+   muestra las hectáreas de árboles y el resto de coberturas, con fuente y año.
+   Para recalcular los avisos ya guardados: invocar la función con
+   `{"detail":{"recalcularTerreno":true}}`. Se midieron 8 de 11: además de los
+   dos revueltos, 110/2026 traía la tabla de coordenadas repetida y, sin la
+   repetición, su área no cuadra con la declarada. Hansen (pérdida previa)
+   queda pendiente hasta resolver el error de lectura de su mosaico.
 3. Si la prueba sale bien: personas cerca (INEGI), cenotes y reserva, y el paso
    automático en la función diaria.
 4. Después: cambio reciente con Sentinel-2 (desmonte antes del permiso),
