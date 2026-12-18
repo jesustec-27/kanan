@@ -1,9 +1,34 @@
+/*
+ * Paleta tomada del paisaje de Yucatán:
+ * sascab (piedra caliza), monte, cenote, henequén y kankab (tierra roja).
+ * Los cuatro colores de urgencia se repiten en Mapa.tsx.
+ */
 :root {
-  --fondo: #10251c;
-  --texto: #f2f7f4;
-  --tenue: #a9c4b7;
-  --acento: #7bd3a0;
-  color-scheme: dark;
+  --sascab: #eef1ea;
+  --papel: #ffffff;
+  --monte: #1d3529;
+  --tenue: #4d5f55;
+  --linea: #cfd8cf;
+  --cenote: #0b6e78;
+  --henequen: #8f5c00;
+  --kankab: #9c2d17;
+  --piedra: #69726c;
+  --whatsapp: #136c3d;
+  --u: var(--piedra);
+  color-scheme: light;
+}
+
+[data-urgencia='holgado'] {
+  --u: var(--cenote);
+}
+[data-urgencia='pronto'] {
+  --u: var(--henequen);
+}
+[data-urgencia='ultimo'] {
+  --u: var(--kankab);
+}
+[data-urgencia='cerrado'] {
+  --u: var(--piedra);
 }
 
 * {
@@ -12,49 +37,402 @@
 
 body {
   margin: 0;
-  background: var(--fondo);
-  color: var(--texto);
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
-  line-height: 1.6;
+  background: var(--sascab);
+  color: var(--monte);
+  font-family: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.55;
 }
 
-main {
-  max-width: 34rem;
-  margin: 0 auto;
-  padding: 3rem 1.25rem 4rem;
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+a {
+  color: var(--cenote);
+}
+
+:focus-visible {
+  outline: 3px solid var(--cenote);
+  outline-offset: 2px;
+}
+
+/* Composición: en celular todo va en columna; en pantalla ancha el mapa
+   se queda fijo a la izquierda y la lista corre a la derecha. */
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'encabezado' 'lienzo' 'lista' 'pie';
+}
+
+.encabezado {
+  grid-area: encabezado;
+  padding: 1.25rem 1.25rem 1rem;
+}
+.lienzo {
+  grid-area: lienzo;
+}
+.lista {
+  grid-area: lista;
+  padding: 0 1.25rem 2rem;
+}
+.pie {
+  grid-area: pie;
+  padding: 1.5rem 1.25rem 2.5rem;
+}
+
+@media (min-width: 900px) {
+  .app {
+    grid-template-columns: minmax(0, 1.4fr) minmax(22rem, 1fr);
+    grid-template-areas: 'lienzo encabezado' 'lienzo lista' 'lienzo pie';
+    grid-template-rows: auto 1fr auto;
+  }
+  .lienzo {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .lienzo .mapa {
+    flex: 1;
+    height: auto;
+  }
+  .encabezado {
+    padding-top: 2.5rem;
+  }
 }
 
 .marca {
   margin: 0;
-  color: var(--acento);
-  font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  color: var(--cenote);
+  font-weight: 800;
+  font-size: 1.25rem;
 }
 
 h1 {
-  margin: 0.25rem 0 1.5rem;
-  font-size: clamp(2.25rem, 9vw, 3.25rem);
-  line-height: 1.1;
-}
-
-p {
-  font-size: 1.0625rem;
+  margin: 0.25rem 0 0.5rem;
+  font-size: clamp(1.6rem, 6vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .entrada {
-  font-size: 1.1875rem;
+  margin: 0;
+  max-width: 38rem;
+  color: var(--tenue);
+}
+
+/* Mapa */
+.mapa {
+  height: 45vh;
+  min-height: 16rem;
+  background: #dfe4dd;
+}
+
+.mapa-vacio {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  color: var(--tenue);
+  text-align: center;
+}
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0.6rem 1.25rem;
+  list-style: none;
+  font-size: 0.9375rem;
+  background: var(--papel);
+  border-bottom: 1px solid var(--linea);
+}
+
+.leyenda li::before {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: var(--u);
+  vertical-align: -0.05em;
+}
+
+/* Lista */
+.filtro {
+  display: grid;
+  gap: 0.3rem;
+  margin: 1.25rem 0 0.5rem;
+  font-weight: 700;
+}
+
+select {
+  font: inherit;
+  min-height: 3rem;
+  padding: 0 0.75rem;
+  color: var(--monte);
+  background: var(--papel);
+  border: 2px solid var(--linea);
+  border-radius: 0.5rem;
+}
+
+.lista h2 {
+  margin: 1.75rem 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+.avisos {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aviso {
+  display: grid;
+  grid-template-columns: 3.25rem 1fr;
+  gap: 0.9rem;
+  align-items: start;
+  width: 100%;
+  padding: 0.85rem 0.9rem;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: var(--papel);
+  border: 1px solid var(--linea);
+  border-left: 5px solid var(--u);
+  border-radius: 0.4rem;
+}
+
+.aviso:hover {
+  border-color: var(--u);
+}
+
+/* El número de días es lo único grande de la lista. */
+.cuenta {
+  font-size: 2.4rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--u);
+  text-align: center;
+}
+
+.aviso-texto {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.aviso-texto strong {
+  font-size: 1.0625rem;
+}
+
+.tenue {
+  color: var(--tenue);
+  font-size: 0.9375rem;
+}
+
+.vacio,
+.estado {
+  padding: 1rem;
+  background: var(--papel);
+  border: 1px dashed var(--linea);
+  border-radius: 0.4rem;
+}
+
+.estado p {
+  margin-top: 0;
 }
 
 .pie {
-  margin-top: 2.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid #2d4a3c;
   color: var(--tenue);
   font-size: 0.9375rem;
+  border-top: 1px solid var(--linea);
+}
+
+/* Botones: altos, para el pulgar. */
+.boton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0.6rem 1.1rem;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  color: #fff;
+  background: var(--cenote);
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.boton-whatsapp {
+  background: var(--whatsapp);
+}
+
+.boton-secundario {
+  color: var(--cenote);
+  background: transparent;
+  border-color: var(--cenote);
+}
+
+/* Ficha */
+.ficha {
+  width: min(36rem, 100%);
+  max-width: 100%;
+  max-height: 100dvh;
+  margin: auto auto 0;
+  padding: 1.25rem 1.25rem 1.5rem;
+  color: var(--monte);
+  background: var(--papel);
+  border: 0;
+  border-radius: 1rem 1rem 0 0;
+}
+
+.ficha::backdrop {
+  background: rgb(29 53 41 / 0.55);
+}
+
+@media (min-width: 640px) {
+  .ficha {
+    margin: auto;
+    max-height: 90dvh;
+    border-radius: 1rem;
+  }
+}
+
+.cerrar {
+  float: right;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font: inherit;
+  font-weight: 700;
+  color: var(--monte);
+  background: var(--sascab);
+  border: 0;
+  border-radius: 2rem;
+  cursor: pointer;
+}
+
+.ficha-tipo {
+  margin: 0.4rem 0 0;
+  color: var(--tenue);
+}
+
+.ficha h2 {
+  margin: 0.15rem 0 0.25rem;
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.ficha-lugar {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.plazo {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.9rem;
+  align-items: center;
+  margin: 1.25rem 0;
+  padding: 1rem;
+  color: var(--u);
+  background: color-mix(in srgb, var(--u) 9%, white);
+  border-radius: 0.6rem;
+}
+
+.plazo p {
+  margin: 0;
+}
+
+.plazo-numero {
+  font-size: 4.5rem;
+  font-weight: 800;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+.plazo-frase {
+  font-size: 1.125rem;
+  font-weight: 700;
+  grid-column: span 1;
+}
+
+.plazo > .plazo-frase:only-child,
+.plazo > .plazo-frase:first-child {
+  grid-column: 1 / -1;
+}
+
+.plazo .nota {
+  grid-column: 1 / -1;
+  margin-top: 0.75rem;
+  color: var(--monte);
+  font-size: 0.9375rem;
+}
+
+.ficha-bloque h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.125rem;
+}
+
+.ficha-bloque p {
+  margin: 0 0 0.5rem;
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 1rem;
+  margin: 1.25rem 0;
+}
+
+.datos dt {
+  color: var(--tenue);
+}
+
+.datos dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.descripcion {
+  color: var(--tenue);
+}
+
+.acciones {
+  display: grid;
+  gap: 0.6rem;
+  margin: 1.25rem 0 1rem;
+}
+
+.advertencia {
+  margin: 0;
+  padding: 0.75rem;
+  font-size: 0.9375rem;
+  background: var(--sascab);
+  border-radius: 0.4rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ficha[open] {
+    animation: sube 0.22s ease-out;
+  }
+}
+
+@keyframes sube {
+  from {
+    transform: translateY(1.5rem);
+    opacity: 0;
+  }
 }
