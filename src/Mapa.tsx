@@ -300,6 +300,20 @@ export default function Mapa({
           'circle-stroke-width': ['case', ['get', 'federal'], 4, 2.5],
         },
       });
+      // El proyecto elegido: un anillo alrededor de su punto, para que se
+      // note cuál está abierto aunque haya otros cerca.
+      m.addLayer({
+        id: 'avisos-elegido',
+        type: 'circle',
+        source: 'avisos',
+        filter: ['==', ['get', 'expediente'], ''],
+        paint: {
+          'circle-radius': 18,
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 3,
+        },
+      });
       m.on('click', 'avisos', (e) => {
         const exp = e.features?.[0]?.properties?.expediente;
         if (exp) elegir.current(String(exp));
@@ -362,6 +376,11 @@ export default function Mapa({
       'avisos',
       f && anillo ? ['!=', ['get', 'expediente'], f.expediente] : null,
     );
+    m.setFilter('avisos-elegido', [
+      '==',
+      ['get', 'expediente'],
+      f && !anillo ? f.expediente : '',
+    ]);
     const federal =
       f?.fuente === 'gaceta_semarnat' && f.lat != null && f.lng != null;
     // Un círculo con el área del predio: da idea de su tamaño real. Sin

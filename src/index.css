@@ -678,12 +678,15 @@ input[type='search']:hover {
 @media (min-width: 1000px) {
   .ficha {
     position: fixed;
-    inset: 1rem 0.5rem 1rem auto;
+    /* Cubre la columna de la lista completa, de arriba abajo: que no se
+       asome la lista por encima ni por debajo de la ficha. */
+    inset: 0 0 0 auto;
     z-index: 5;
     width: 28rem;
     /* El <dialog> mide lo que su contenido; se fija al alto de la ventana
        para que el panel tenga su propia barra de desplazamiento. */
-    height: calc(100dvh - 2rem);
+    height: 100dvh;
+    border-radius: 0;
     max-height: none;
     margin: 0;
     padding: 0.75rem 0.75rem 0;
