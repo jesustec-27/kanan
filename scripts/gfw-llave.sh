@@ -7,9 +7,10 @@
 # y pon tu contraseña con la liga que te llega por correo.
 #
 # Luego corre este script en tu propia terminal: pide correo y contraseña sin
-# mostrarlos ni guardarlos, y solo imprime la llave. Guárdala como secreto:
-#   npx ampx sandbox secret set GFW_API_KEY
-# y en la consola de Amplify (Hosting → Secretos) para la rama main.
+# mostrarlos ni guardarlos, y solo imprime la llave. Guárdala cifrada en
+# Parameter Store, donde la lee la ingesta (ingesta/plantilla.yaml):
+#   aws ssm put-parameter --name /kanan/GFW_API_KEY --type SecureString \
+#     --overwrite --value "<la llave>"
 set -euo pipefail
 API=https://data-api.globalforestwatch.org
 

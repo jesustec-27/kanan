@@ -32,12 +32,12 @@ Concurso: **Amplify Your Ideas** (AWS Builder Center), categoría `#social-good`
 
 ## 3. Stack
 
-- **Amplify Gen 2** (TypeScript, código primero). Nunca Gen 1 ni la CLI clásica `amplify`.
+- **Amplify Gen 3** (`amplify.jsonc`, `aws amplifygen3`), desde el 19 dic. Gen 2 (`ampx`, `amplify/backend.ts`) ya no se mantiene. Nunca Gen 1 ni la CLI clásica `amplify`.
 - **Frontend:** React + Vite + TypeScript. Diseño pensado primero para celular.
-- **Auth:** Amplify Auth (Cognito) solo para el acceso de invitado y el grupo `admin`. **El público no inicia sesión** (decisión del 18 dic).
-- **Datos:** Amplify Data (AppSync + DynamoDB).
-- **Archivos:** Amplify Storage (S3), para los PDFs descargados.
-- **Funciones:** Amplify Functions (Lambda), una de ellas programada diariamente.
+- **Auth:** login de Gen 3 solo para administradores (tabla `administrador`). **El público no inicia sesión** (decisión del 18 dic).
+- **Datos:** backend de Gen 3 (Postgres administrado). El esquema y las reglas de acceso van en `migrations/`; nunca se edita una migración ya aplicada.
+- **Archivos:** sin S3; cada ficha liga al PDF original del Diario Oficial.
+- **Ingesta diaria:** Lambda + regla de EventBridge en `ingesta/plantilla.yaml` (Gen 3 no tiene tareas programadas y corta el código de servidor a los 60 s). Se despliega con `sh ingesta/desplegar.sh`.
 - **OCR:** Amazon Textract (los avisos suelen venir como imagen escaneada).
 - **IA:** Amazon Bedrock, para convertir el texto del aviso a JSON. Antes de elegir el modelo, revisa cuáles están habilitados en la cuenta; prefiere uno pequeño y barato.
 - **Mapa:** MapLibre con Amazon Location Service.
@@ -92,7 +92,7 @@ Fuente secundaria (después del MVP): la **Gaceta Ecológica** de Semarnat (proy
 - **Suscripcion:** lista de municipios y canal, **sin cuenta de usuario**. El canal de alertas está por decidir (ver `docs/PLAN.md`, semana 3).
 - **Municipio / Localidad:** catálogo con coordenadas (carga inicial desde INEGI).
 
-Reglas de lectura: cualquiera puede leer todos los avisos sin iniciar sesión, también los `pendiente_revision` (decisión del 17 dic: esperar la revisión de un admin se come días de un plazo de cinco); la ficha dice cuando un aviso aún no lo revisa una persona. Solo el dueño lee y edita su suscripción. Solo el grupo `admin` cambia el estado de un aviso.
+Reglas de lectura: cualquiera puede leer todos los avisos sin iniciar sesión, también los `pendiente_revision` (decisión del 17 dic: esperar la revisión de un admin se come días de un plazo de cinco); la ficha dice cuando un aviso aún no lo revisa una persona. Solo el dueño lee y edita su suscripción. Solo un administrador (tabla `administrador`) cambia el estado de un aviso.
 
 ---
 
@@ -100,7 +100,7 @@ Reglas de lectura: cualquiera puede leer todos los avisos sin iniciar sesión, t
 
 1. **Usa el skill `aws-amplify`** para todo lo de Amplify. Si no lo encuentras, detente y avísame.
 2. **Pregunta antes de** crear recursos de AWS que cuesten dinero fuera del plan gratuito, borrar recursos o tocar la configuración de facturación.
-3. **Nunca subas secretos al repo** (llaves, `.env`, `amplify_outputs.json` si contiene datos sensibles). Revisa `.gitignore`.
+3. **Nunca subas secretos al repo** (llaves, `.env`, `.secrets/`, `amplify.local.json`). Revisa `.gitignore`.
 4. Textos de la interfaz **en español**, claros y cortos. Accesible: contraste suficiente, botones grandes en celular.
 5. **No inventes datos.** Cada aviso muestra siempre la liga al PDF original y su página, y la leyenda "Información extraída automáticamente; verifica en el documento oficial".
 6. Kanan solo publica lo que ya es público en el Diario Oficial. Sin datos personales adicionales.

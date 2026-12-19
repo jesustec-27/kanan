@@ -8,9 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { generateClient } from 'aws-amplify/data';
-import type { Schema } from '../amplify/data/resource';
-import outputs from '../amplify_outputs.json';
+import { backend, type Aviso as AvisoBD } from './backend';
 import {
   diasRestantes,
   fechaLarga,
@@ -19,15 +17,11 @@ import {
   type Urgencia,
 } from './plazo';
 import { leeJson } from './leeJson';
-import type { Alertas } from '../amplify/shared/desmonte';
+import type { Alertas } from '../compartido/desmonte';
 import { ligaCorreo, textoDenuncia } from './denuncia';
-import type { Entorno, Terreno as Medicion } from '../amplify/shared/terreno';
-import type { Cenotes } from '../amplify/shared/cenotes';
-import {
-  NIVELES,
-  nivelDeImpacto,
-  type Impacto,
-} from '../amplify/shared/impacto';
+import type { Entorno, Terreno as Medicion } from '../compartido/terreno';
+import type { Cenotes } from '../compartido/cenotes';
+import { NIVELES, nivelDeImpacto, type Impacto } from '../compartido/impacto';
 
 const Mapa = lazy(() =>
   import('./Mapa').catch(() => ({
@@ -41,7 +35,6 @@ const Mapa = lazy(() =>
 // La imagen de satélite necesita proj4 para pasar las coordenadas UTM del
 // aviso a latitud y longitud: se carga solo al abrir una ficha.
 const Terreno = lazy(() => import('./Terreno'));
-const client = generateClient<Schema>();
 const NINGUNO: never[] = [];
 
 // Todo menos el texto del aviso y las celdas de árboles, que pesan y la lista
@@ -97,13 +90,13 @@ const haArboles = (a: AvisoBD) =>
   leeJson<Medicion>(a.terreno)?.clases?.find((c) => c.clase === 'arboles')
     ?.hectareas ?? 0;
 
-type AvisoBD = Schema['Aviso']['type'];
 type Aviso = AvisoBD & { dias: number; urgencia: Urgencia };
 
-// Sale de backend.ts (custom.mapa). Si falta, la app sigue con la lista.
-const mapa = (
-  outputs as { custom?: { mapa?: { region: string; llave: string } } }
-).custom?.mapa;
+// La pone Amplify al construir (VITE_MAPA_LLAVE). Si falta, la app sigue con
+// la lista.
+const mapa = import.meta.env.VITE_MAPA_LLAVE
+  ? { region: 'us-east-1', llave: import.meta.env.VITE_MAPA_LLAVE }
+  : undefined;
 
 const SDS = {
   direccion: 'Calle 64 núm. 437, entre 53 y 47-A, Centro, Mérida',
@@ -167,12 +160,12 @@ export default function App() {
   const cargar = useCallback(async () => {
     try {
       // ponytail: una sola página de hasta 1000 avisos; son ~20 al año.
-      // Paginar con nextToken cuando pase de unos cientos.
-      const { data: lista, errors } = await client.models.Aviso.list({
-        limit: 1000,
-        selectionSet: CAMPOS,
-      });
-      if (errors?.length) throw new Error(errors[0].message);
+      // Paginar con .range() cuando pase de unos cientos.
+      const { data: lista, error } = await backend
+        .from('aviso')
+        .select(CAMPOS.join(','))
+        .limit(1000);
+      if (error) throw new Error(error.message);
       const data = lista as unknown as AvisoBD[];
       setCarga({ estado: 'listo', avisos: conPlazo(data) });
       try {

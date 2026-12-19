@@ -1,4 +1,4 @@
-import { esInhabil } from '../amplify/shared/dias-inhabiles';
+import { esInhabil } from '../compartido/dias-inhabiles';
 
 /** Hoy en Mérida, como AAAA-MM-DD. Yucatán no cambia de horario. */
 export const hoyEnMerida = () =>

@@ -1,7 +1,7 @@
 /**
  * Del Diario Oficial del Estado de Yucatán a avisos en JSON.
  *
- * Lo usan la función diaria (amplify/functions/ingesta-diaria) y la prueba de
+ * Lo usan la función diaria (ingesta/handler.ts) y la prueba de
  * regresión (scripts/prueba-datos/prueba-aviso.ts): una sola implementación,
  * para que el prompt que se prueba sea el que corre en producción.
  *
@@ -218,7 +218,7 @@ export async function extraeAvisos(texto: string): Promise<AvisoExtraido[]> {
 }
 
 /**
- * Explicación sencilla y preguntas para la MIA (amplify/shared/impacto.ts).
+ * Explicación sencilla y preguntas para la MIA (compartido/impacto.ts).
  * Dos intentos: si el modelo devuelve algo que no pasa la validación, se
  * vuelve a pedir; si tampoco, quien llama guarda el aviso sin explicación.
  */

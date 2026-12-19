@@ -56,7 +56,7 @@ La "IA de AWS" que exige el concurso no construye la app sola. Es un complemento
 
 ## Arquitectura
 
-Todo vive en un proyecto de Amplify Gen 2: la función programada, la base de datos, el login y el hosting. Textract y Bedrock se llaman desde la función diaria.
+Desde el 19 dic todo vive en Amplify Gen 3 (hosting, base de datos y login), salvo la función programada, que es una Lambda aparte porque Gen 3 no tiene tareas programadas (ver `docs/arquitectura.md`). Textract y Bedrock se llaman desde la función diaria.
 
 ```
 Cada mañana (7:00 en Mérida), automático:
@@ -93,7 +93,7 @@ Meta: saber si la idea es viable antes de invertir tres semanas.
 - [x] Prueba manual: pasar 3 páginas por Textract en la consola y pegar el texto en Bedrock con un prompt de extracción. **Hecho, pero automatizado:** 4 páginas por Textract desde el script, no a mano en la consola.
 - [x] Decisión: si 3 de 3 avisos salen con municipio, expediente y fecha correctos, se sigue. Si no, ver plan B. **Se sigue:** 2 de 2 avisos correctos (municipio, expediente y fechas). Falta ampliar a las otras 7 ediciones.
 - [x] Crear el repo en GitHub y el proyecto Amplify Gen 2 (React + Vite) con el asistente; primer despliegue a la URL pública. **Hecho:** <https://github.com/jesustec-27/kanan> y <https://main.d1u13qwtnbl9gt.amplifyapp.com>.
-- [ ] Vigilar el Diario Oficial hasta fin de diciembre: en cuanto la Secretaría de Administración y Finanzas publique el **calendario de días inhábiles 2027**, agregarlo a `amplify/shared/dias-inhabiles.ts` con su edición y página. Hasta entonces, los plazos de 2027 salen marcados como aproximados.
+- [ ] Vigilar el Diario Oficial hasta fin de diciembre: en cuanto la Secretaría de Administración y Finanzas publique el **calendario de días inhábiles 2027**, agregarlo a `compartido/dias-inhabiles.ts` con su edición y página. Hasta entonces, los plazos de 2027 salen marcados como aproximados.
 - [ ] Empezar el trámite de WhatsApp Business en Meta (tarda días). **Único pendiente de la semana 0.** Se hace desde la consola de AWS: End User Messaging → Social messaging → Add WhatsApp business account.
 
 ### Semana 1 · 21–27 dic · Ingesta automática

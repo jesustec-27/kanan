@@ -1,27 +1,21 @@
 /**
  * Muestra los avisos que hay en la base, leyéndolos como los lee la app:
- * sin sesión, con el modo identityPool.
+ * sin sesión (ver conexion.ts para elegir el backend).
  *
  *   npx tsx scripts/prueba-datos/ver-avisos.ts
  */
-import { readFile } from 'node:fs/promises';
-import { Amplify } from 'aws-amplify';
-import { generateClient } from 'aws-amplify/data';
-import type { Schema } from '../../amplify/data/resource';
+import type { Aviso } from '../../compartido/aviso';
+import { backend } from './conexion';
 
-Amplify.configure(JSON.parse(await readFile('amplify_outputs.json', 'utf8')));
-const client = generateClient<Schema>();
-
-const { data, errors } = await client.models.Aviso.list({
-  authMode: 'identityPool',
-});
-if (errors) console.error(errors);
+const { data: filas, error } = await backend.from('aviso').select('*');
+if (error) console.error(error);
+const data = (filas ?? []) as Aviso[];
 
 console.log(`${data.length} aviso(s) en la base\n`);
 for (const a of [...data].sort((x, y) =>
   x.fechaPublicacion < y.fechaPublicacion ? -1 : 1,
 )) {
-  const vertices = JSON.parse(String(a.coordenadasUtm ?? '[]')).length;
+  const vertices = (a.coordenadasUtm as unknown[] | null)?.length ?? 0;
   console.log(
     `${a.fechaPublicacion}  ${a.expediente} · ${a.municipio}${a.localidad ? `, ${a.localidad}` : ''}` +
       `\n            ${a.tipoProyecto}${a.nombreProyecto ? ` "${a.nombreProyecto}"` : ''}` +

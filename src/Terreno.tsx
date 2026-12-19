@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { Schema } from '../amplify/data/resource';
-import { poligonoEnLatLng, type Vertice } from '../amplify/shared/coordenadas';
+import type { Aviso } from './backend';
+import { poligonoEnLatLng, type Vertice } from '../compartido/coordenadas';
 import { leeJson } from './leeJson';
 
 type Llave = { region: string; llave: string };
@@ -18,7 +18,7 @@ export default function Terreno({
   mapa,
   descripcionLugar,
 }: {
-  aviso: Schema['Aviso']['type'];
+  aviso: Aviso;
   mapa: Llave;
   descripcionLugar: string;
 }) {

@@ -42,7 +42,7 @@ muestra: _"Información extraída automáticamente; verifica en el documento ofi
   distingue selva madura de vegetación joven. Es una estimación, no una predicción: el
   aviso no dice cuánto se desmontará; eso viene en la Manifestación de Impacto Ambiental.
 - **Nivel de impacto** (bajo, medio, alto, muy alto). No lo pone la IA: reglas fijas en
-  [`amplify/shared/impacto.ts`](amplify/shared/impacto.ts). Suma puntos por el tipo de
+  [`compartido/impacto.ts`](compartido/impacto.ts). Suma puntos por el tipo de
   proyecto (0 a 2), el tamaño (1 desde 10 ha, 2 desde 50 ha), los árboles en juego (1
   desde 5 ha, 2 desde 30 ha) y la presencia de manglar o humedal (2). 0-1 es bajo, 2-3
   medio, 4-5 alto y 6 o más muy alto. Son criterios del proyecto, no una norma oficial.
@@ -64,32 +64,43 @@ muestra: _"Información extraída automáticamente; verifica en el documento ofi
 
 ## Cómo correrlo
 
-Necesitas Node 20+, Git, AWS CLI 2.35+ y credenciales de AWS en `us-east-1`.
+Necesitas Node 22.12+, Git, Docker, la AWS CLI más reciente (trae `aws amplifygen3`) y
+credenciales de AWS en `us-east-1`.
 
 ```bash
 npm install
-npx ampx sandbox      # crea tu backend de pruebas y escribe amplify_outputs.json
-npm run dev           # http://localhost:5173
+aws amplifygen3 local run   # backend local en Docker (Postgres + login) y `npm run dev`
 ```
 
-`amplify_outputs.json` se genera solo y **no se sube al repo**. Sin él la app no compila,
-así que corre el sandbox antes que `npm run dev`.
+`local run` aplica las migraciones de `migrations/` y le pasa al dev server la URL y la
+llave publicable del backend local. El backend local empieza vacío: para tener avisos,
+corre la ingesta de un día contra él (ver `ingesta/handler.ts`).
 
-| Script                            | Qué hace                                               |
-| --------------------------------- | ------------------------------------------------------ |
-| `npm run dev`                     | Servidor de desarrollo (Vite)                          |
-| `npm run build`                   | Compila TypeScript y genera `dist/`                    |
-| `npm run sandbox`                 | `ampx sandbox`: backend de pruebas en tu cuenta de AWS |
-| `npm run lint` / `lint:fix`       | Linter (oxlint)                                        |
-| `npm run format` / `format:check` | Formateador (Prettier)                                 |
+Para publicar:
+
+```bash
+aws amplifygen3 deploy                  # entorno preview
+aws amplifygen3 deploy -e production    # producción
+sh ingesta/desplegar.sh                 # ingesta diaria y llave del mapa (CloudFormation)
+```
+
+`.secrets/`, `amplify.local.json` y `.salida/` **no se suben al repo**.
+
+| Script                            | Qué hace                            |
+| --------------------------------- | ----------------------------------- |
+| `npm run dev`                     | Servidor de desarrollo (Vite)       |
+| `npm run build`                   | Compila TypeScript y genera `dist/` |
+| `npm run lint` / `lint:fix`       | Linter (oxlint)                     |
+| `npm run format` / `format:check` | Formateador (Prettier)              |
 
 ## Cómo se construyó
 
 - **Asistente:** Claude Code (Opus 5).
 - **Skill del Agent Toolkit for AWS:** `aws-amplify` v3, instalado con
   `aws agent-toolkit add-skill --skill-name aws-amplify --agent claude-code` y cargado en
-  cada tarea de Amplify. El skill decidió Gen 2 frente a Gen 3, el orden del scaffolding y
-  las reglas de `.gitignore`.
+  cada tarea de Amplify. Empezó en Gen 2 y el 19 de diciembre se mudó a Gen 3 con el
+  mismo skill: config (`amplify.jsonc`), migraciones con sus reglas de acceso, cliente
+  de datos y despliegue.
 - **Evidencia:** salida de `aws agent-toolkit list-installed-skills`, capturas y bitácora
   en [`docs/evidencia/`](docs/evidencia/).
 - **IA dentro de la app:** Amazon Textract (OCR de páginas escaneadas) y Amazon Bedrock
@@ -97,8 +108,9 @@ así que corre el sandbox antes que `npm run dev`.
 
 ## Stack
 
-Amplify Gen 2 (Auth, Data, Storage, Functions) · React + Vite + TypeScript ·
-Textract · Bedrock · MapLibre con Amazon Location Service · SES · `us-east-1`.
+Amplify Gen 3 (hosting, Postgres administrado con login y reglas por fila) · React +
+Vite + TypeScript · Lambda programada (EventBridge) · Textract · Bedrock · MapLibre con
+Amazon Location Service · `us-east-1`.
 
 ## Límites conocidos y siguientes pasos
 

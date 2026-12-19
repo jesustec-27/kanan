@@ -1,8 +1,11 @@
 # Arquitectura de Kanan
 
-Todo vive en un solo proyecto de **Amplify Gen 2**: el hosting, el login, la base de
-datos, los archivos y las funciones. Textract y Bedrock se llaman desde la función
-diaria. Región: `us-east-1`.
+Desde el 19 de diciembre de 2026 la app vive en **Amplify Gen 3** (`amplify.jsonc`):
+el hosting y un backend de Postgres administrado con login y reglas por fila. Lo que
+Gen 3 no hace (la ingesta programada y la llave del mapa) vive en una pila de
+CloudFormation aparte, `ingesta/plantilla.yaml`. Textract y Bedrock se llaman desde la
+función diaria. Región: `us-east-1`. Ver «La mudanza a Gen 3» abajo; las secciones con
+fecha anterior describen la versión en Gen 2.
 
 ```
 Cada mañana (7:00 en Mérida = 13:00 UTC), automático:
@@ -11,14 +14,13 @@ Cada mañana (7:00 en Mérida = 13:00 UTC), automático:
          │  descarga 2026-MM-DD_N.pdf (prueba N = 1..5)
          ▼
   Función diaria (Lambda, programada)
-         │  1. lee el sumario y busca "SE OTORGA PLAZO PARA CONSULTA PÚBLICA"
-         │  2. guarda el PDF en S3 (Amplify Storage)
+         │  lee el sumario y busca "SE OTORGA PLAZO PARA CONSULTA PÚBLICA"
          ▼
   Textract  ──►  texto de la página del aviso (suele venir escaneada)
          ▼
   Bedrock (modelo pequeño)  ──►  JSON con los campos del modelo Aviso
          ▼
-  Amplify Data (AppSync + DynamoDB)
+  Backend de Amplify Gen 3 (Postgres, tabla `aviso`)
          │
          ├──────────────────────────────┐
          ▼                              ▼
@@ -37,10 +39,11 @@ Cada mañana (7:00 en Mérida = 13:00 UTC), automático:
 
 | Pieza | Servicio | Dónde vive en el repo |
 | --- | --- | --- |
-| Hosting y CI/CD | Amplify Hosting (rama `main`) | consola de Amplify |
-| Login por correo | Amplify Auth (Cognito) | `amplify/auth/resource.ts` |
-| Avisos y suscripciones | Amplify Data (AppSync + DynamoDB) | `amplify/data/resource.ts` |
-| Ingesta diaria y alertas | Amplify Functions (Lambda) | `amplify/functions/` |
+| Hosting | Amplify Gen 3 (entornos `preview` y `production`) | `amplify.jsonc` |
+| Login por correo (solo administradores) | Backend de Gen 3 | `amplify.jsonc` (`backend.auth`) |
+| Avisos y reglas de acceso | Backend de Gen 3 (Postgres + Data API) | `migrations/` |
+| Ingesta diaria | Lambda + regla de EventBridge (CloudFormation) | `ingesta/` |
+| Código común (ingesta y app) | — | `compartido/` |
 | OCR | Amazon Textract | desde la función diaria |
 | Extracción a JSON | Amazon Bedrock | desde la función diaria |
 | Mapa | MapLibre + Amazon Location Service | `src/` |
@@ -48,9 +51,7 @@ Cada mañana (7:00 en Mérida = 13:00 UTC), automático:
 
 ## Decisiones
 
-- **Gen 2, no Gen 3.** El plan pide AppSync + DynamoDB, funciones programadas y
-  Storage; eso es Gen 2. Gen 3 (`amplify.jsonc`) ya es el camino que AWS recomienda
-  por defecto, pero su backend es Postgres administrado y no corresponde a este diseño.
+- **Gen 3 desde el 19 dic** (antes Gen 2). Ver «La mudanza a Gen 3».
 - **Los avisos sí traen coordenadas UTM** (zona 16N), con la tabla de vértices del
   polígono: así salió en los 11 avisos de la prueba de datos. El mapa usa esas
   coordenadas, y el catálogo de localidades de INEGI queda solo como respaldo para
@@ -124,11 +125,43 @@ punto. Los vértices crudos se guardan tal como los leyó el OCR, en
 
 `scripts/prueba-datos/prueba-coordenadas.ts` comprueba los ocho casos.
 
+## La mudanza a Gen 3 (2026-12-19)
+
+Gen 3 es lo que AWS recomienda hoy para una app web nueva. La app hace lo mismo que
+en Gen 2; cambió dónde vive cada pieza:
+
+| Antes (Gen 2) | Ahora (Gen 3) |
+| --- | --- |
+| `amplify/data/resource.ts` (AppSync + DynamoDB) | `migrations/*.sql` (Postgres) |
+| `allow.guest().to(['read'])`, `allow.group('admin')` | políticas de fila: `anon` lee; solo quien está en `administrador` escribe |
+| `amplify/auth` (Cognito, grupo `admin`) | login de Gen 3 + tabla `administrador` |
+| `generateClient<Schema>()` y `amplify_outputs.json` | `createClient` de `@aws-amplifygen3/backend-client-js`; URL y llave publicable entran al build por `vite.config.ts` |
+| `defineFunction` con `schedule` | Lambda + regla de EventBridge en `ingesta/plantilla.yaml` |
+| `secret('GFW_API_KEY')` | Parameter Store, `/kanan/GFW_API_KEY` (SecureString) |
+| `CfnAPIKey` + `custom.mapa` | `AWS::Location::APIKey` en la misma plantilla; el valor entra al build como `VITE_MAPA_LLAVE` (`aws amplifygen3 var set`) |
+| `amplify.yml` + `ampx pipeline-deploy` | `aws amplifygen3 deploy` |
+
+- **Por qué la ingesta no está dentro de Amplify.** Gen 3 no tiene tareas
+  programadas y su código de servidor se corta a los 60 segundos; la ingesta tarda
+  minutos (PDFs, OCR, Bedrock, satélite). Va en una Lambda propia que escribe en el
+  backend de Gen 3 como `service_role`: firma con SigV4 usando su rol, que solo tiene
+  `amplifygen3:Connect` sobre la rama de producción. No hay llave secreta que guardar.
+- **Las columnas conservan los nombres de Gen 2** (`"tipoProyecto"`, entre comillas),
+  para que la app y la ingesta leyeran y escribieran los mismos campos sin traducir.
+- **Los campos JSON ahora son `jsonb` de verdad**: la ingesta guarda objetos, no
+  texto serializado (lo de `AWSJSON` de abajo ya no aplica). `src/leeJson.ts` acepta
+  los dos, por la copia guardada en los teléfonos.
+- **Los 35 avisos se copiaron** de DynamoDB con `scripts/importar-de-gen2.ts`.
+- **`Suscripcion` no se mudó**: no la usaba nada y el canal de alertas sigue por
+  decidir (semana 3). Se agrega como migración nueva cuando se decida.
+- `compartido/basedatos.ts` lo genera `aws amplifygen3 local gen-types`; hay que
+  regenerarlo después de cada migración.
+
 ## La función diaria
 
-`amplify/functions/ingesta-diaria` corre con `cron(0 13 * * ? *)` en UTC, que son
+`ingesta/handler.ts` (antes `amplify/functions/ingesta-diaria`) corre con `cron(0 13 * * ? *)` en UTC, que son
 las 7:00 de Mérida (Yucatán no cambia de horario). Usa el mismo módulo que la
-prueba de regresión, `amplify/shared/diario-oficial.ts`: una sola implementación
+prueba de regresión, `compartido/diario-oficial.ts`: una sola implementación
 del prompt y de la limpieza, para que lo que se prueba sea lo que corre.
 
 - Se puede invocar a mano con `{"detail":{"fecha":"2026-06-01"}}` para recargar
@@ -169,7 +202,7 @@ para todas las oficinas del gobierno estatal, y **agrega días que la ley no
 menciona**. El de 2026 (oficio SAF/1301/2025, D.O. 2025-12-05, pág. 6) suma
 Viernes Santo, el 5 de mayo, el 2 de noviembre y el 18 de diciembre.
 
-Por eso `amplify/shared/dias-inhabiles.ts` tiene dos caminos:
+Por eso `compartido/dias-inhabiles.ts` tiene dos caminos:
 
 | Caso | Qué usa | `fechaLimiteAproximada` |
 | --- | --- | --- |
@@ -217,7 +250,7 @@ de Pascua.
   "solo los publicados".
 - **Días que quedan:** `src/plazo.ts` cuenta los días hábiles desde hoy (en
   Mérida) hasta la fecha límite, con el mismo calendario de
-  `amplify/shared/dias-inhabiles.ts`. Comprobado en
+  `compartido/dias-inhabiles.ts`. Comprobado en
   `scripts/prueba-datos/prueba-plazo.ts`.
 - **Colores de urgencia** (contraste ≥4.5:1 sobre blanco): cenote `#0b6e78`
   (3 días o más), henequén `#8f5c00` (quedan 2), kankab `#9c2d17` (último

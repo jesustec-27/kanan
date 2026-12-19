@@ -1,5 +1,5 @@
 /**
- * Baja el Cenote Atlas de Zenodo y escribe amplify/shared/cenotes.json con lo
+ * Baja el Cenote Atlas de Zenodo y escribe compartido/cenotes.json con lo
  * único que Kanan Lu'um usa: [lng, lat, nombre]. Volver a correrlo solo si sale
  * una versión nueva del atlas.
  *
@@ -31,5 +31,5 @@ const cenotes = atlas
     c.name?.trim() || 'Cenote sin nombre',
   ]);
 
-await writeFile('amplify/shared/cenotes.json', JSON.stringify(cenotes));
+await writeFile('compartido/cenotes.json', JSON.stringify(cenotes));
 console.log(`${cenotes.length} cenotes guardados de ${atlas.length}`);

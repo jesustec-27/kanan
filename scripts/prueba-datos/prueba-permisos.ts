@@ -1,19 +1,17 @@
 /**
- * Comprueba las reglas de lectura y escritura contra el backend desplegado.
+ * Comprueba las reglas de lectura y escritura (migrations/) como visitante sin
+ * sesión, el mismo rol que la app.
  *
- *   npx ampx sandbox --once && npx tsx scripts/prueba-datos/prueba-permisos.ts
+ *   npx tsx scripts/prueba-datos/prueba-permisos.ts
  *
- * Lo que tiene que pasar, según docs/arquitectura.md y CLAUDE.md:
- * cualquiera lee los avisos sin iniciar sesión, nadie escribe sin ser del grupo
- * admin, y la suscripción solo la ve su dueño.
+ * Sin variables usa el backend local; con AMPLIFY_BACKEND_URL y
+ * AMPLIFY_BACKEND_PUBLISHABLE_KEY, uno desplegado (ver conexion.ts).
+ *
+ * Lo que tiene que pasar, según CLAUDE.md: cualquiera lee los avisos sin
+ * iniciar sesión, nadie los cambia sin ser administrador, y la lista de
+ * administradores no se ve sin sesión.
  */
-import { readFile } from 'node:fs/promises';
-import { Amplify } from 'aws-amplify';
-import { generateClient } from 'aws-amplify/data';
-import type { Schema } from '../../amplify/data/resource';
-
-Amplify.configure(JSON.parse(await readFile('amplify_outputs.json', 'utf8')));
-const client = generateClient<Schema>();
+import { backend } from './conexion';
 
 let fallas = 0;
 const revisa = (titulo: string, bien: boolean, detalle = '') => {
@@ -23,52 +21,57 @@ const revisa = (titulo: string, bien: boolean, detalle = '') => {
   );
 };
 
+const PRUEBA = 'PRUEBA/0000';
+
 // 1. Visitante sin sesión: puede leer los avisos.
-const lectura = await client.models.Aviso.list({ authMode: 'identityPool' });
+const lectura = await backend.from('aviso').select('expediente').limit(1);
 revisa(
   'un visitante sin sesión lee los avisos',
-  !lectura.errors,
-  JSON.stringify(lectura.errors),
+  !lectura.error,
+  JSON.stringify(lectura.error),
 );
 
 // 2. Visitante sin sesión: NO puede crear avisos.
-const escritura = await client.models.Aviso.create(
-  {
-    expediente: 'PRUEBA/0000',
+const alta = await backend
+  .from('aviso')
+  .insert({
+    expediente: PRUEBA,
     municipio: 'Mérida',
     fechaPublicacion: '2026-01-01',
     fechaLimite: '2026-01-08',
     pdfUrl: 'https://example.com/x.pdf',
     pagina: 1,
-  },
-  { authMode: 'identityPool' },
-);
+  })
+  .select();
 revisa(
   'un visitante sin sesión NO puede crear avisos',
-  Boolean(escritura.errors?.length) && !escritura.data,
+  Boolean(alta.error) && !alta.data?.length,
   'se creó el aviso: la regla de escritura no está cerrada',
 );
 
-// 3. Visitante sin sesión: NO puede ver suscripciones de nadie.
-const suscripciones = await client.models.Suscripcion.list({
-  authMode: 'identityPool',
-});
+// 3. Visitante sin sesión: NO puede cambiar avisos (la regla filtra: 0 filas).
+const cambio = await backend
+  .from('aviso')
+  .update({ estado: 'publicado' })
+  .neq('expediente', '')
+  .select('expediente');
 revisa(
-  'un visitante sin sesión NO puede listar suscripciones',
-  Boolean(suscripciones.errors?.length),
-  'devolvió datos sin sesión',
+  'un visitante sin sesión NO puede cambiar avisos',
+  Boolean(cambio.error) || !cambio.data?.length,
+  `cambió ${cambio.data?.length} aviso(s)`,
 );
 
-if (escritura.data) {
-  await client.models.Aviso.delete(
-    { expediente: 'PRUEBA/0000' },
-    { authMode: 'identityPool' },
-  );
-}
+// 4. Visitante sin sesión: NO ve quién es administrador.
+const admins = await backend.from('administrador').select('user_id');
+revisa(
+  'un visitante sin sesión NO ve la lista de administradores',
+  Boolean(admins.error) || !admins.data?.length,
+  'devolvió datos sin sesión',
+);
 
 console.log(
   fallas
     ? `\n${fallas} regla(s) mal.`
-    : '\nLas 3 reglas se comportan como se esperaba.',
+    : '\nLas 4 reglas se comportan como se esperaba.',
 );
 process.exit(fallas ? 1 : 0);

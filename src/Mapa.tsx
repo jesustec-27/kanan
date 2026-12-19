@@ -10,14 +10,13 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 // MapLibre arma la ruta de su worker en tiempo de ejecución y Vite no la ve:
 // se importa como URL para que el build lo copie.
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { generateClient } from 'aws-amplify/data';
-import type { Schema } from '../amplify/data/resource';
-import { poligonoEnLatLng } from '../amplify/shared/coordenadas';
+import { backend, type Aviso } from './backend';
+import { poligonoEnLatLng } from '../compartido/coordenadas';
 import type { Urgencia } from './plazo';
 import { albarrada, arboles, VACIO } from './terreno3d';
-import type { Cenotes } from '../amplify/shared/cenotes';
-import type { CeldasArboles } from '../amplify/shared/terreno';
-import type { Alertas } from '../amplify/shared/desmonte';
+import type { Cenotes } from '../compartido/cenotes';
+import type { CeldasArboles } from '../compartido/terreno';
+import type { Alertas } from '../compartido/desmonte';
 import { leeJson } from './leeJson';
 
 export type Punto = {
@@ -33,7 +32,7 @@ export type Punto = {
 
 /** El proyecto que se ve en 3D (solo en computadora). */
 export type Foco = Pick<
-  Schema['Aviso']['type'],
+  Aviso,
   | 'expediente'
   | 'coordenadasUtm'
   | 'superficieM2'
@@ -43,8 +42,6 @@ export type Foco = Pick<
   | 'fuente'
   | 'alertas'
 >;
-
-const client = generateClient<Schema>();
 
 setWorkerUrl(urlWorker);
 
@@ -189,7 +186,7 @@ export default function Mapa({
           'fill-extrusion-opacity': 1,
         },
       });
-      // Cenotes conocidos del terreno enfocado (amplify/shared/cenotes.ts).
+      // Cenotes conocidos del terreno enfocado (compartido/cenotes.ts).
       // Predio de un proyecto federal: del tamaño que dice la gaceta, en su
       // lugar aproximado (su terreno no se publica).
       m.addSource('zona', { type: 'geojson', data: VACIO });
@@ -437,11 +434,15 @@ export default function Mapa({
     }
     // Las celdas pesan decenas de KB: se piden solo al abrir el proyecto.
     let vigente = true;
-    client.models.Aviso.get(
-      { expediente: f.expediente },
-      { selectionSet: ['expediente', 'terrenoCeldas'] },
+    Promise.resolve(
+      backend
+        .from('aviso')
+        .select('expediente,terrenoCeldas')
+        .eq('expediente', f.expediente)
+        .maybeSingle(),
     )
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) throw new Error(error.message);
         const c = leeJson<CeldasArboles>(data?.terrenoCeldas);
         if (!vigente || !anillo || !c) return;
         fuente('celdas').setData(arboles(c));
