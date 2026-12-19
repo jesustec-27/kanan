@@ -185,3 +185,10 @@ vencimiento), las copias de `GFW_API_KEY` en Parameter Store y el rol
 `AmplifyBackendRole-d1u13qwtnbl9gt`. Queda `CDKToolkit` (bootstrap de CDK de la cuenta).
 Corrida diaria completa de la Lambda en la nube: sábado sin edición del Diario Oficial,
 la gaceta 63-2026 aún no sale, alertas en 8 terrenos (2 con alertas). 26 s.
+
+## 2026-12-19 · Alarma por correo si falla la ingesta
+
+`ingesta/plantilla.yaml`: tema de SNS con suscripción por correo y alarma de CloudWatch
+`kanan-ingesta-fallo` (errores de la Lambda ≥ 1 en 5 minutos, incluido pasarse del
+tiempo). También avisa cuando vuelve a estar bien. El correo entra como parámetro
+(`CORREO_ALERTAS`) y no se guarda en el repo.

@@ -43,6 +43,7 @@ Cada mañana (7:00 en Mérida = 13:00 UTC), automático:
 | Login por correo (solo administradores) | Backend de Gen 3 | `amplify.jsonc` (`backend.auth`) |
 | Avisos y reglas de acceso | Backend de Gen 3 (Postgres + Data API) | `migrations/` |
 | Ingesta diaria | Lambda + regla de EventBridge (CloudFormation) | `ingesta/` |
+| Aviso si la ingesta falla | Alarma de CloudWatch + correo por SNS | `ingesta/plantilla.yaml` |
 | Código común (ingesta y app) | — | `compartido/` |
 | OCR | Amazon Textract | desde la función diaria |
 | Extracción a JSON | Amazon Bedrock | desde la función diaria |

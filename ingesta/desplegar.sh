@@ -6,6 +6,10 @@
 #
 # La primera vez, antes: la llave de Global Forest Watch en Parameter Store
 # (SecureString, /kanan/GFW_API_KEY). Ver scripts/gfw-llave.sh.
+#
+# CORREO_ALERTAS=tu@correo sh ingesta/desplegar.sh cambia el correo que recibe
+# el aviso cuando la ingesta falla. Sin la variable se queda el que ya estaba.
+# El correo no se guarda en el repo.
 set -eu
 cd "$(dirname "$0")/.."
 export AWS_REGION=us-east-1 AWS_AMPLIFY_TELEMETRY=0
@@ -34,7 +38,8 @@ aws cloudformation deploy --stack-name "$PILA" \
   --template-file ingesta/plantilla.yaml --capabilities CAPABILITY_IAM \
   --no-fail-on-empty-changeset \
   --parameter-overrides "BackendUrl=$URL" "BranchArn=$ARN" \
-  "SitiosMapa=$SITIOS,http://localhost:5173/*,http://localhost:5174/*"
+  "SitiosMapa=$SITIOS,http://localhost:5173/*,http://localhost:5174/*" \
+  ${CORREO_ALERTAS:+"CorreoAlertas=$CORREO_ALERTAS"}
 
 aws lambda update-function-code --function-name kanan-ingesta-diaria \
   --zip-file "fileb://$SALIDA/ingesta.zip" --query LastModified --output text
