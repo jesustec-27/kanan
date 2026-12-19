@@ -23,6 +23,8 @@ export const ingestaDiaria = defineFunction({
   resourceGroupName: 'data',
   // Llave de la API de Global Forest Watch (alertas de desmonte). Se guarda
   // como secreto: `npx ampx sandbox secret set GFW_API_KEY` y, para main, en
-  // la consola de Amplify. Cómo sacarla: scripts/gfw-llave.sh.
+  // la consola de Amplify (Hosting → Secretos) o en Parameter Store, en
+  // /amplify/<appId>/<rama>-branch-<hash>/GFW_API_KEY (la ruta exacta está en
+  // AMPLIFY_SSM_ENV_CONFIG de la función). Cómo sacarla: scripts/gfw-llave.sh.
   environment: { GFW_API_KEY: secret('GFW_API_KEY') },
 });

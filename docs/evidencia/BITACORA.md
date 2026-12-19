@@ -137,3 +137,12 @@ escrita (art. 190 LGEEPA), que la persona revisa y envía. Se usó el skill
 `aws-amplify` (Gen 2: secreto `GFW_API_KEY` con `secret()` en la función y
 campo opcional `alertas` en Amplify Data). Probado en la sandbox: 8 terrenos
 revisados, 2 con alertas. Aún no se une a `main`.
+
+## 2026-12-18 · Alertas de desmonte y denuncia en producción
+
+Unión de `desmonte-y-denuncia` a `main` con `--no-ff` (9be0570; se deshace con
+`git revert -m 1 9be0570`). Despliegue de Amplify Hosting (job 31) correcto.
+Secreto `GFW_API_KEY` de la rama main en Parameter Store (SecureString). La
+ruta correcta la marca `AMPLIFY_SSM_ENV_CONFIG` de la función
+(`…/main-branch-<hash>/…`). Revisión en producción: 8 terrenos, 2 con
+alertas (030/2026 y 220/2025). Se usó el skill `aws-amplify` (Gen 2).
