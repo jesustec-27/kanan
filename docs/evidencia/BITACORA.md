@@ -169,3 +169,9 @@ terrenos, 2 con alertas, igual que en Gen 2). Llave del mapa `kanan-mapa-gen3`: 
 el sitio, 403 desde otro; su valor entra al build como `VITE_MAPA_LLAVE`. Gen 2: horario
 de la ingesta desactivado y despliegue automático de `main` apagado; no se borró nada.
 `gen3` unida a `main` (fd3d469).
+
+## 2026-12-19 · Gen 3 conectado a GitHub
+
+App de AWS Amplify instalada en GitHub, solo para `jesustec-27/kanan`.
+`aws amplifygen3 app edit --git . --git-branch main`: production despliega cada push a
+`main`; preview, cada push a otra rama. Se usó el skill `aws-amplify` (Gen 3).
