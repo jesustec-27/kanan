@@ -175,3 +175,13 @@ de la ingesta desactivado y despliegue automático de `main` apagado; no se borr
 App de AWS Amplify instalada en GitHub, solo para `jesustec-27/kanan`.
 `aws amplifygen3 app edit --git . --git-branch main`: production despliega cada push a
 `main`; preview, cada push a otra rama. Se usó el skill `aws-amplify` (Gen 3).
+
+## 2026-12-19 · Gen 2 borrado
+
+Se borraron la app Gen 2 `d1u13qwtnbl9gt`, las pilas de su rama `main` y del sandbox
+(DynamoDB, AppSync, Cognito sin usuarios, función diaria), sus dos llaves del mapa
+(`delete-key --force-delete`: Location pide 90 días sin uso para borrar una llave sin
+vencimiento), las copias de `GFW_API_KEY` en Parameter Store y el rol
+`AmplifyBackendRole-d1u13qwtnbl9gt`. Queda `CDKToolkit` (bootstrap de CDK de la cuenta).
+Corrida diaria completa de la Lambda en la nube: sábado sin edición del Diario Oficial,
+la gaceta 63-2026 aún no sale, alertas en 8 terrenos (2 con alertas). 26 s.

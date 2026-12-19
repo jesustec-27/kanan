@@ -32,7 +32,7 @@ Concurso: **Amplify Your Ideas** (AWS Builder Center), categoría `#social-good`
 
 ## 3. Stack
 
-- **Amplify Gen 3** (`amplify.jsonc`, `aws amplifygen3`), desde el 19 dic. Gen 2 (`ampx`, `amplify/backend.ts`) ya no se mantiene. Nunca Gen 1 ni la CLI clásica `amplify`.
+- **Amplify Gen 3** (`amplify.jsonc`, `aws amplifygen3`), desde el 19 dic. Gen 2 (`ampx`, `amplify/backend.ts`) se borró de la cuenta el 19 dic. Nunca Gen 1 ni la CLI clásica `amplify`.
 - **Frontend:** React + Vite + TypeScript. Diseño pensado primero para celular.
 - **Auth:** login de Gen 3 solo para administradores (tabla `administrador`). **El público no inicia sesión** (decisión del 18 dic).
 - **Datos:** backend de Gen 3 (Postgres administrado). El esquema y las reglas de acceso van en `migrations/`; nunca se edita una migración ya aplicada.
