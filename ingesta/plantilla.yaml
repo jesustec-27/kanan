@@ -1,0 +1,113 @@
+# Lo que Amplify Gen 3 no hace: la ingesta programada de cada mañana y la llave
+# del mapa base. Lo despliega ingesta/desplegar.sh.
+#
+# Gen 3 no tiene tareas programadas y su código de servidor se corta a los 60
+# segundos; la ingesta tarda minutos (PDFs, OCR, Bedrock). Por eso vive en una
+# Lambda propia que escribe en el backend de Gen 3 con su rol de IAM.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Kanan Lu'um - ingesta diaria del Diario Oficial y llave del mapa
+
+Parameters:
+  BackendUrl:
+    Type: String
+    Description: AMPLIFY_BACKEND_URL del entorno production de Gen 3
+  BranchArn:
+    Type: String
+    Description: ARN de la rama del backend (aws amplifygen3 branch get)
+  GfwParametro:
+    Type: String
+    Default: /kanan/GFW_API_KEY
+    Description: Parameter Store (SecureString) con la llave de Global Forest Watch
+  SitiosMapa:
+    Type: CommaDelimitedList
+    Description: Sitios que pueden usar la llave del mapa (https://dominio/*)
+
+Resources:
+  Rol:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: ingesta
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: textract:DetectDocumentText
+                Resource: '*'
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/amazon.nova-micro-v1:0
+                  # Explicación del impacto (compartido/impacto.ts).
+                  - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GfwParametro}
+              # service_role en el backend de Gen 3, solo en esta rama.
+              - Effect: Allow
+                Action: amplifygen3:Connect
+                Resource: !Ref BranchArn
+
+  Funcion:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: kanan-ingesta-diaria
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Role: !GetAtt Rol.Arn
+      # El trabajo es casi todo de red: hasta cinco PDFs, OCR y Bedrock.
+      Timeout: 600
+      MemorySize: 1024
+      # El código real lo sube desplegar.sh (update-function-code).
+      Code:
+        ZipFile: "exports.handler = async () => { throw new Error('Falta subir el código: ingesta/desplegar.sh'); };"
+      Environment:
+        Variables:
+          AMPLIFY_BACKEND_URL: !Ref BackendUrl
+          GFW_PARAMETRO: !Ref GfwParametro
+
+  # 13:00 UTC = 7:00 en Mérida, todo el año (Yucatán no cambia de horario).
+  Horario:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: cron(0 13 * * ? *)
+      Targets:
+        - Arn: !GetAtt Funcion.Arn
+          Id: ingesta
+
+  PermisoHorario:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Funcion
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt Horario.Arn
+
+  # Mapa base de Amazon Location (API de mapas v2). La llave es pública por
+  # diseño (va en la página); la protege la lista de sitios.
+  LlaveMapa:
+    Type: AWS::Location::APIKey
+    Properties:
+      KeyName: kanan-mapa-gen3
+      NoExpiry: true
+      Restrictions:
+        AllowActions:
+          - geo-maps:GetTile
+          - geo-maps:GetStaticMap
+        AllowResources:
+          - !Sub arn:aws:geo-maps:${AWS::Region}::provider/default
+        AllowReferers: !Ref SitiosMapa
+
+Outputs:
+  Funcion:
+    Value: !Ref Funcion
+  LlaveMapa:
+    Value: kanan-mapa-gen3
