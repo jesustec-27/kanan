@@ -158,3 +158,14 @@ la ingesta del 2026-06-01 (Textract + Bedrock) guardó 007/2026; `prueba-permiso
 4 de 4 reglas bien. `aws amplifygen3 create` y `deploy` a `preview`
 (https://preview-bqoy--kanan-luum.amplify.app): migración aplicada, 35 avisos copiados
 de DynamoDB, reglas bien contra el backend en la nube.
+
+## 2026-12-19 · Gen 3 en producción; Gen 2 apagado
+
+Se usó el skill `aws-amplify` (Gen 3). `aws amplifygen3 deploy -e production`:
+<https://kanan-luum.amplify.app>, migración aplicada, 35 avisos copiados de DynamoDB,
+`prueba-permisos.ts` 4 de 4 contra producción. Pila `kanan-ingesta` (CloudFormation):
+la Lambda escribió 007/2026 en producción (13 s) y revisó alertas de desmonte (8
+terrenos, 2 con alertas, igual que en Gen 2). Llave del mapa `kanan-mapa-gen3`: 200 desde
+el sitio, 403 desde otro; su valor entra al build como `VITE_MAPA_LLAVE`. Gen 2: horario
+de la ingesta desactivado y despliegue automático de `main` apagado; no se borró nada.
+`gen3` unida a `main` (fd3d469).

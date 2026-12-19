@@ -14,7 +14,7 @@ Mérida. Casi nadie se entera a tiempo.
 Kanan Lu'um lee el Diario Oficial cada mañana, extrae los avisos con IA, los pone en un mapa
 con cuenta regresiva y le escribe a quien sigue ese municipio.
 
-🔗 **App en línea:** <https://main.d1u13qwtnbl9gt.amplifyapp.com>
+🔗 **App en línea:** <https://kanan-luum.amplify.app>
 
 ## Estado
 
