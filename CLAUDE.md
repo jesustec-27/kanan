@@ -34,7 +34,7 @@ Concurso: **Amplify Your Ideas** (AWS Builder Center), categoría `#social-good`
 
 - **Amplify Gen 2** (TypeScript, código primero). Nunca Gen 1 ni la CLI clásica `amplify`.
 - **Frontend:** React + Vite + TypeScript. Diseño pensado primero para celular.
-- **Auth:** Amplify Auth (Cognito), con login por correo.
+- **Auth:** Amplify Auth (Cognito) solo para el acceso de invitado y el grupo `admin`. **El público no inicia sesión** (decisión del 18 dic).
 - **Datos:** Amplify Data (AppSync + DynamoDB).
 - **Archivos:** Amplify Storage (S3), para los PDFs descargados.
 - **Funciones:** Amplify Functions (Lambda), una de ellas programada diariamente.
@@ -89,7 +89,7 @@ Fuente secundaria (después del MVP): la **Gaceta Ecológica** de Semarnat (proy
   - `fechaPublicacion`, `fechaLimite` (5 días hábiles después; sin fines de semana ni días inhábiles oficiales)
   - `pdfUrl`, `pagina`, `textoOriginal`, `resumen`
   - `lat`, `lng` (aproximados), `estado` (`pendiente_revision` | `publicado`), `confianza`
-- **Suscripcion:** usuario, lista de municipios, canal (`correo` | `whatsapp`).
+- **Suscripcion:** lista de municipios y canal, **sin cuenta de usuario**. El canal de alertas está por decidir (ver `docs/PLAN.md`, semana 3).
 - **Municipio / Localidad:** catálogo con coordenadas (carga inicial desde INEGI).
 
 Reglas de lectura: cualquiera puede leer todos los avisos sin iniciar sesión, también los `pendiente_revision` (decisión del 17 dic: esperar la revisión de un admin se come días de un plazo de cinco); la ficha dice cuando un aviso aún no lo revisa una persona. Solo el dueño lee y edita su suscripción. Solo el grupo `admin` cambia el estado de un aviso.
@@ -155,7 +155,7 @@ Criterio de éxito: municipio, expediente y fecha correctos en ambos avisos.
 | 0      | 16–20 dic      | Herramientas, repo, despliegue inicial, prueba de datos                                     |
 | 1      | 21–27 dic      | Ingesta automática diaria a Amplify Data                                                    |
 | 2      | 28 dic – 3 ene | Mapa, fichas, botón "Compartir por WhatsApp"                                                |
-| 3      | 4–10 ene       | Login, suscripciones, alertas por correo (y WhatsApp si Meta aprueba), pruebas con usuarios |
+| 3      | 4–10 ene       | Alertas sin cuenta (canal por decidir), pruebas con usuarios                                |
 | 4      | 11–14 ene      | Congelar funciones, README, video, artículo, entrega                                        |
 
 El plan completo y actualizado está en `docs/PLAN.md`.

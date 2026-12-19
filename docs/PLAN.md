@@ -128,9 +128,8 @@ Meta: que una persona entre y entienda en 10 segundos qué está en consulta cer
 
 Meta: cerrar el ciclo completo, del aviso publicado a la notificación.
 
-- [ ] Login con Amplify Auth y suscripción a uno o más municipios.
-- [ ] Función que, al guardarse un aviso nuevo, notifica a los suscriptores por correo (Amazon SES).
-- [ ] Si Meta ya aprobó: mensaje de WhatsApp con plantilla aprobada (AWS End User Messaging Social).
+- [x] **Decisión del 18 dic: sin login para el público.** Cualquiera entra y lee todo desde su celular, sin cuenta ni contraseña. Amplify Auth se queda solo porque da el acceso de invitado (`allow.guest()`) y el grupo `admin`; no hay pantalla de login.
+- [ ] Alertas sin cuenta: **canal por decidir** (correo con confirmación por liga y baja en un clic, notificaciones del navegador, WhatsApp u otro). Mientras tanto, el botón "Compartir por WhatsApp" cubre la difusión.
 - [ ] Generador de observaciones: Bedrock ayuda a redactar un escrito a partir de lo que la persona quiere señalar.
 - [ ] Contador público de impacto: avisos detectados, personas suscritas, alertas enviadas.
 - [ ] Pruebas con 3–5 personas reales (vecinos, alguien de un colectivo); anotar qué no entienden y corregir.
@@ -212,7 +211,7 @@ Los tres entregables cuentan la misma historia: un plazo de cinco días que nadi
 
 1. 0:00–0:25 · El problema: el aviso en el Diario Oficial, cinco días hábiles, consulta solo en persona.
 2. 0:25–0:45 · La persona: un vecino o colectivo que se entera cuando ya pasó el plazo.
-3. 0:45–2:05 · Demo: mapa, ficha con cuenta regresiva, suscripción, llega la alerta, compartir por WhatsApp.
+3. 0:45–2:05 · Demo: mapa, ficha con cuenta regresiva, desmonte y denuncia, compartir por WhatsApp (y la alerta, según el canal que se elija).
 4. 2:05–2:35 · Cómo funciona por dentro: Textract, Bedrock y Amplify, y el agente con el skill.
 5. 2:35–2:55 · Impacto medido y siguiente paso.
 
