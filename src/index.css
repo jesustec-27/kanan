@@ -1142,3 +1142,51 @@ input[type='search']:hover {
     transform: scale(0.98);
   }
 }
+
+/* Alertas de desmonte: la única tarjeta en color de alarma */
+.widget-alerta {
+  color: #fff;
+  background: var(--kankab);
+}
+
+.widget-alerta h3,
+.widget-alerta .tenue {
+  color: #fbe3da;
+}
+
+.widget-alerta p {
+  margin: 0.4rem 0 0;
+}
+
+.denuncia > summary {
+  font-weight: 700;
+}
+
+.denuncia .boton {
+  width: 100%;
+  margin-top: 0.6rem;
+}
+
+.reserva {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-top: 0.4rem;
+}
+
+.reserva input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.denuncia-texto pre {
+  max-height: 18rem;
+  overflow: auto;
+  padding: 0.8rem;
+  font: inherit;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  background: var(--fondo);
+  border-radius: 0.6rem;
+}

@@ -19,6 +19,8 @@ import {
   type Urgencia,
 } from './plazo';
 import { leeJson } from './leeJson';
+import type { Alertas } from '../amplify/shared/desmonte';
+import { ligaCorreo, textoDenuncia } from './denuncia';
 import type { Entorno, Terreno as Medicion } from '../amplify/shared/terreno';
 import type { Cenotes } from '../amplify/shared/cenotes';
 import {
@@ -61,6 +63,7 @@ const CAMPOS = [
   'impacto',
   'cenotes',
   'entorno',
+  'alertas',
   'fuente',
   'modalidad',
   'fechaPublicacion',
@@ -825,8 +828,10 @@ function Ficha({
           </div>
 
           {federal(a) ? <Zona aviso={a} /> : <Huella medicion={t} />}
+          <Desmonte aviso={a} />
           <CenotesCerca aviso={a} />
           {t && <Cobertura medicion={t} />}
+          <Denuncia aviso={a} medido={Boolean(t)} />
           {a.urgencia !== 'cerrado' &&
             (federal(a) ? (
               <PedirConsulta aviso={a} />
@@ -1209,6 +1214,122 @@ function Zona({ aviso: a }: { aviso: AvisoBD }) {
       )}
       <Cobertura medicion={e} enZona />
     </section>
+  );
+}
+
+/**
+ * Alertas del satélite en el terreno. Antes de publicado el aviso: el monte se
+ * tumbó antes de pedir permiso. Después: mientras el permiso está en trámite.
+ */
+function Desmonte({ aviso: a }: { aviso: AvisoBD }) {
+  const al = leeJson<Alertas>(a.alertas);
+  if (!al) return null;
+  const hay = al.antes || al.despues;
+  return (
+    <section
+      className={hay ? 'widget widget-alerta' : 'widget'}
+      aria-labelledby="w-desmonte"
+    >
+      <h3 id="w-desmonte">Vigilancia del satélite</h3>
+      {hay ? (
+        <>
+          <p className="widget-n">Posible desmonte</p>
+          {al.antes && (
+            <p>
+              <strong>{ha(al.antes.hectareas)} ha</strong> con pérdida de
+              vegetación entre el {fechaCorta(al.antes.primera)} y el{' '}
+              {fechaCorta(al.antes.ultima)}, <strong>antes</strong> de que se
+              publicara la solicitud de permiso.
+            </p>
+          )}
+          {al.despues && (
+            <p>
+              <strong>{ha(al.despues.hectareas)} ha</strong> con pérdida de
+              vegetación desde el {fechaCorta(al.despues.primera)},{' '}
+              <strong>después</strong> de que se publicó la solicitud de
+              permiso.
+            </p>
+          )}
+          <p className="tenue">
+            Puede ser una quema, una cosecha o una nube: confírmalo en el lugar
+            antes de denunciar.
+          </p>
+        </>
+      ) : (
+        <p>
+          Sin pérdida de vegetación detectada en el terreno desde el{' '}
+          {fechaCorta(al.desde)}. Última revisión: {fechaCorta(al.consultado)}.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * La denuncia popular ante Profepa, ya escrita con los datos del aviso. Es
+ * para cuando ya hay obra o desmonte; para opinar sobre el proyecto está
+ * «Cómo opinar». Kanan Lu'um no la envía.
+ */
+function Denuncia({ aviso: a, medido }: { aviso: AvisoBD; medido: boolean }) {
+  const al = leeJson<Alertas>(a.alertas);
+  const [reserva, setReserva] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const texto = textoDenuncia({
+    expediente: a.expediente,
+    nombre: a.nombreProyecto ?? capital(a.tipoProyecto ?? 'proyecto'),
+    municipio: a.municipio,
+    localidad: a.localidad,
+    promovente: a.promovente,
+    fechaPublicacion: a.fechaPublicacion,
+    fuente: federal(a) ? 'gaceta_semarnat' : 'diario_oficial',
+    lat: a.lat,
+    lng: a.lng,
+    ubicacionAproximada: !medido,
+    pdfUrl: a.pdfUrl,
+    pagina: a.pagina,
+    liga: `${location.origin}/?aviso=${encodeURIComponent(a.expediente)}`,
+    alertas: al,
+    reserva,
+  });
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado(true);
+    } catch {
+      setCopiado(false);
+    }
+  };
+  return (
+    <details
+      className="widget denuncia"
+      open={Boolean(al?.antes || al?.despues)}
+    >
+      <summary>¿Ya están desmontando? Denúncialo</summary>
+      <p>
+        Si ves maquinaria, monte tumbado o construcción, puedes presentar una
+        denuncia popular ante Profepa. Aquí está ya escrita con los datos del
+        proyecto: agrega lo que viste, tu nombre, tu domicilio y fotos si
+        tienes. Kanan Lu'um no la envía; la mandas tú.
+      </p>
+      <label className="reserva">
+        <input
+          type="checkbox"
+          checked={reserva}
+          onChange={(e) => setReserva(e.target.checked)}
+        />
+        Pedir que mi nombre se guarde en reserva
+      </label>
+      <a className="boton" href={ligaCorreo(texto)}>
+        Escribir el correo a Profepa
+      </a>
+      <button type="button" className="boton boton-secundario" onClick={copiar}>
+        {copiado ? 'Texto copiado' : 'Copiar el texto'}
+      </button>
+      <details className="denuncia-texto">
+        <summary>Ver el texto</summary>
+        <pre>{texto}</pre>
+      </details>
+    </details>
   );
 }
 

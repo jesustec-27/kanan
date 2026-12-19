@@ -17,6 +17,7 @@ import {
 import type { Entorno, Terreno } from '../../shared/terreno';
 import { cenotesCerca, type Cenotes } from '../../shared/cenotes';
 import { poligonoEnLatLng } from '../../shared/coordenadas';
+import { alertasEn } from '../../shared/desmonte';
 import {
   coberturaDelTerreno,
   coberturaDeZona,
@@ -132,7 +133,8 @@ async function guarda(registro: Registro) {
  *    (de pocas en pocas: cada una tarda hasta un minuto);
  *  - `{"recalcularTerreno":true}` vuelve a medir terreno y cenotes, sin OCR
  *    ni Bedrock;
- *  - `{"recalcularImpacto":true}` solo vuelve a redactar la explicación.
+ *  - `{"recalcularImpacto":true}` solo vuelve a redactar la explicación;
+ *  - `{"revisarAlertas":true}` solo busca alertas de desmonte.
  */
 export const handler: EventBridgeHandler<
   'Scheduled Event',
@@ -141,12 +143,14 @@ export const handler: EventBridgeHandler<
     gacetas?: { anio: number; desde: number; hasta: number };
     recalcularTerreno?: boolean;
     recalcularImpacto?: boolean;
+    revisarAlertas?: boolean;
   },
   void
 > = async (evento) => {
   const d = evento.detail;
   if (d?.recalcularTerreno) return recalculaTerreno();
   if (d?.recalcularImpacto) return recalculaImpacto();
+  if (d?.revisarAlertas) return revisaAlertas();
   if (d?.gacetas)
     return void (await ingestaGacetas(
       d.gacetas.anio,
@@ -165,6 +169,12 @@ export const handler: EventBridgeHandler<
       await gacetasNuevas();
     } catch (e) {
       console.error('Gaceta de Semarnat:', e);
+      fallo ??= e;
+    }
+    try {
+      await revisaAlertas();
+    } catch (e) {
+      console.error('Alertas de desmonte:', e);
       fallo ??= e;
     }
   }
@@ -403,4 +413,60 @@ async function recalculaImpacto() {
     else explicados++;
   }
   console.log(`Impacto explicado en ${explicados} de ${data.length} aviso(s)`);
+}
+
+/** Avisos de hasta un año atrás: después el permiso ya se resolvió. */
+const DIAS_VIGILANCIA = 365;
+
+/**
+ * Alertas de desmonte de Global Forest Watch en el terreno de cada aviso con
+ * polígono. Un aviso que falla no detiene a los demás.
+ */
+async function revisaAlertas() {
+  const llave = env.GFW_API_KEY;
+  const hoy = hoyEnMerida();
+  const limite = new Date(`${hoy}T12:00:00Z`);
+  limite.setUTCDate(limite.getUTCDate() - DIAS_VIGILANCIA);
+  const { data, errors } = await client.models.Aviso.list({
+    limit: 1000,
+    selectionSet: [
+      'expediente',
+      'coordenadasUtm',
+      'superficieM2',
+      'fechaPublicacion',
+    ],
+  });
+  if (errors?.length) throw new Error(JSON.stringify(errors));
+  let revisados = 0;
+  let conAlertas = 0;
+  for (const a of data) {
+    if (a.fechaPublicacion < limite.toISOString().slice(0, 10)) continue;
+    const pol = poligonoEnLatLng(
+      typeof a.coordenadasUtm === 'string'
+        ? (JSON.parse(a.coordenadasUtm) as Vertice[])
+        : null,
+      a.superficieM2,
+    );
+    if (!pol) continue;
+    try {
+      const alertas = await alertasEn(pol, a.fechaPublicacion, hoy, llave);
+      const r = await client.models.Aviso.update({
+        expediente: a.expediente,
+        alertas: JSON.stringify(alertas),
+      });
+      if (r.errors?.length) throw new Error(JSON.stringify(r.errors));
+      revisados++;
+      if (alertas.antes || alertas.despues) {
+        conAlertas++;
+        console.log(
+          `  ${a.expediente}: antes ${alertas.antes?.hectareas ?? 0} ha, después ${alertas.despues?.hectareas ?? 0} ha`,
+        );
+      }
+    } catch (e) {
+      console.error(`  ${a.expediente}: sin alertas de desmonte:`, e);
+    }
+  }
+  console.log(
+    `Alertas de desmonte: ${revisados} terreno(s) revisado(s), ${conAlertas} con alertas`,
+  );
 }

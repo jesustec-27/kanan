@@ -17,6 +17,7 @@ import type { Urgencia } from './plazo';
 import { albarrada, arboles, VACIO } from './terreno3d';
 import type { Cenotes } from '../amplify/shared/cenotes';
 import type { CeldasArboles } from '../amplify/shared/terreno';
+import type { Alertas } from '../amplify/shared/desmonte';
 import { leeJson } from './leeJson';
 
 export type Punto = {
@@ -40,7 +41,7 @@ export type Foco = Pick<
   | 'lng'
   | 'cenotes'
   | 'fuente'
-  | 'entorno'
+  | 'alertas'
 >;
 
 const client = generateClient<Schema>();
@@ -223,6 +224,20 @@ export default function Mapa({
           'text-halo-width': 1.5,
         },
       });
+      // Cuadros de 30 m con alerta de pérdida de vegetación (Global Forest Watch).
+      m.addSource('alertas', { type: 'geojson', data: VACIO });
+      m.addLayer({
+        id: 'alertas',
+        type: 'circle',
+        source: 'alertas',
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 2, 17, 9],
+          'circle-color': KANKAB,
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': 1,
+          'circle-pitch-alignment': 'map',
+        },
+      });
       m.addSource('cenotes', { type: 'geojson', data: VACIO });
       m.addLayer({
         id: 'cenotes',
@@ -322,6 +337,15 @@ export default function Mapa({
     fuente('celdas').setData(VACIO);
     fuente('borde').setData(VACIO);
     const cenotes = f ? (leeJson<Cenotes>(f.cenotes)?.lista ?? []) : [];
+    const alertas = f ? (leeJson<Alertas>(f.alertas)?.puntos ?? []) : [];
+    fuente('alertas').setData({
+      type: 'FeatureCollection',
+      features: alertas.map(([lng, lat, fecha]) => ({
+        type: 'Feature',
+        properties: { fecha },
+        geometry: { type: 'Point', coordinates: [lng, lat] },
+      })),
+    });
     fuente('cenotes').setData({
       type: 'FeatureCollection',
       features: cenotes.map((c) => ({
