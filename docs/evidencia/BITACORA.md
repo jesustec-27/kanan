@@ -118,3 +118,11 @@ dice, se estima con la superficie del predio, marcado como estimación. El mapa
 vuela a la zona punteada al elegirlos. Se usó el skill `aws-amplify` (Gen 2:
 campo opcional `entorno` en Amplify Data). Probado en la sandbox con las
 gacetas 55 a 62; aún no se une a `main`.
+
+## 2026-12-18 · Cenotes y proyectos federales en producción
+
+Unión de `cenotes-y-semarnat` a `main` con `--no-ff` (c1d3db6; se deshace con
+`git revert -m 1 c1d3db6`). Despliegue de Amplify Hosting (job 29) correcto.
+En producción: terreno y cenotes recalculados (8 de 11 avisos con terreno),
+gacetas de Semarnat 55 a 62 cargadas (24 proyectos) e impacto explicado en 35
+de 35. Se usó el skill `aws-amplify` (Gen 2).
