@@ -18,10 +18,11 @@ RAMA=$(aws amplifygen3 branch list --env production --output json |
 DATOS=$(aws amplifygen3 branch get --name "$RAMA" --env production --output json)
 URL=$(echo "$DATOS" | python3 -c "import json,sys; print(json.load(sys.stdin)['Backend']['Url'])")
 ARN=$(echo "$DATOS" | python3 -c "import json,sys; print(json.load(sys.stdin)['BranchArn'])")
-SITIO=$(aws amplifygen3 app get --app kanan-luum --output json |
-  python3 -c "import json,sys; print(next(e['url'] for e in json.load(sys.stdin)['Environments'] if e['name']=='production'))")
+# Las URLs de production y preview: las que pueden usar la llave del mapa.
+SITIOS=$(aws amplifygen3 app get --app kanan-luum --output json |
+  python3 -c "import json,sys; print(','.join(e['url'] + '/*' for e in json.load(sys.stdin)['Environments'] if e['url'].startswith('https://')))")
 echo "Backend: $URL"
-echo "Sitio:   $SITIO"
+echo "Sitios:  $SITIOS"
 
 rm -rf "$SALIDA" && mkdir -p "$SALIDA"
 npx esbuild ingesta/handler.ts --bundle --platform=node --target=node22 \
@@ -33,7 +34,7 @@ aws cloudformation deploy --stack-name "$PILA" \
   --template-file ingesta/plantilla.yaml --capabilities CAPABILITY_IAM \
   --no-fail-on-empty-changeset \
   --parameter-overrides "BackendUrl=$URL" "BranchArn=$ARN" \
-  "SitiosMapa=$SITIO/*,http://localhost:5173/*,http://localhost:5174/*"
+  "SitiosMapa=$SITIOS,http://localhost:5173/*,http://localhost:5174/*"
 
 aws lambda update-function-code --function-name kanan-ingesta-diaria \
   --zip-file "fileb://$SALIDA/ingesta.zip" --query LastModified --output text
