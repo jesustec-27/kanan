@@ -22,7 +22,18 @@ token=$(curl -sf -X POST "$API/auth/token" \
   python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["access_token"])')
 unset clave
 
-curl -sf -X POST "$API/auth/apikey" \
+# Alias distinto cada vez: GFW no deja repetirlo.
+alias="kanan-luum-$(date +%Y%m%d%H%M)"
+respuesta=$(curl -s -X POST "$API/auth/apikey" \
   -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-  -d "{\"alias\":\"kanan-luum\",\"organization\":\"Kanan Lu'um\",\"email\":\"$correo\",\"domains\":[]}" |
-  python3 -c 'import json,sys; print("Tu llave:", json.load(sys.stdin)["data"]["api_key"])'
+  -d "{\"alias\":\"$alias\",\"organization\":\"Kanan Luum\",\"email\":\"$correo\",\"domains\":[]}")
+python3 -c '
+import json, sys
+r = json.loads(sys.argv[1] or "{}")
+d = r.get("data")
+if isinstance(d, dict) and d.get("api_key"):
+    print("Tu llave:", d["api_key"])
+else:
+    print("GFW no dio la llave. Respondió:", sys.argv[1] or "(nada)")
+    sys.exit(1)
+' "$respuesta"
