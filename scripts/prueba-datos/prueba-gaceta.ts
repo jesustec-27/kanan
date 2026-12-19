@@ -16,7 +16,7 @@ import {
   superficiesDelTexto,
   municipioDe,
   urlGaceta,
-} from '../../amplify/shared/gaceta-semarnat';
+} from '../../compartido/gaceta-semarnat';
 
 async function paginas(n: number) {
   const r = await fetch(urlGaceta(2026, n));

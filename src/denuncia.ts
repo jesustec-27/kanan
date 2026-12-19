@@ -8,7 +8,7 @@
  * lugar; y las pruebas que ofrezca. Quien denuncia puede pedir que su
  * identidad se guarde en reserva.
  */
-import type { Alertas } from '../amplify/shared/desmonte';
+import type { Alertas } from '../compartido/desmonte';
 
 export const CORREO_PROFEPA = 'denuncias@profepa.gob.mx';
 

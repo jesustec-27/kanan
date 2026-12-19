@@ -36,3 +36,9 @@ amplifyconfiguration*
 # salidas locales de pruebas de datos
 scripts/prueba-datos/salida/
 *.pdf
+
+.secrets/
+/amplify.local.json
+
+# paquete de la ingesta (ingesta/desplegar.sh)
+.salida/

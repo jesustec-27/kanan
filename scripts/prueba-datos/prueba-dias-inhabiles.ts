@@ -9,7 +9,7 @@ import {
   diasInhabiles,
   esInhabil,
   fechaLimiteHabil,
-} from '../../amplify/shared/dias-inhabiles';
+} from '../../compartido/dias-inhabiles';
 
 let fallas = 0;
 const revisa = (titulo: string, obtenido: unknown, esperado: unknown) => {

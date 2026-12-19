@@ -1,33 +1,45 @@
 import type { EventBridgeHandler } from 'aws-lambda';
-import { Amplify } from 'aws-amplify';
-import { generateClient } from 'aws-amplify/data';
-import { getAmplifyDataClientConfig } from '@aws-amplify/backend/function/runtime';
-import { env } from '$amplify/env/ingesta-diaria';
-import type { Schema } from '../../data/resource';
+import { createClient } from '@aws-amplifygen3/backend-client-js';
+import { fromNodeProviderChain } from '@aws-sdk/credential-providers';
+import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
+import type { Aviso, Database } from '../compartido/aviso';
 import {
   avisosDelDia,
   explicaImpacto,
   type Vertice,
-} from '../../shared/diario-oficial';
+} from '../compartido/diario-oficial';
 import {
   avisosDeGaceta,
   DIAS_CONSULTA_FEDERAL,
   type AvisoFederal,
-} from '../../shared/gaceta-semarnat';
-import type { Entorno, Terreno } from '../../shared/terreno';
-import { cenotesCerca, type Cenotes } from '../../shared/cenotes';
-import { poligonoEnLatLng } from '../../shared/coordenadas';
-import { alertasEn } from '../../shared/desmonte';
+} from '../compartido/gaceta-semarnat';
+import type { Entorno, Terreno } from '../compartido/terreno';
+import { cenotesCerca, type Cenotes } from '../compartido/cenotes';
+import { poligonoEnLatLng } from '../compartido/coordenadas';
+import { alertasEn } from '../compartido/desmonte';
 import {
   coberturaDelTerreno,
   coberturaDeZona,
   parteArbolada,
-} from '../../shared/terreno';
+} from '../compartido/terreno';
 
-const { resourceConfig, libraryOptions } =
-  await getAmplifyDataClientConfig(env);
-Amplify.configure(resourceConfig, libraryOptions);
-const client = generateClient<Schema>();
+// El backend de Amplify Gen 3 (producción). La firma SigV4 con el rol de esta
+// función da `service_role`: escribe sin pasar por las reglas de la tabla.
+// El rol solo tiene amplifygen3:Connect sobre esa rama (infra/ingesta.yaml).
+const bd = createClient<Database>(process.env.AMPLIFY_BACKEND_URL!, {
+  awsCredentialsProvider: fromNodeProviderChain(),
+});
+
+/** Llave de Global Forest Watch, guardada cifrada en Parameter Store. */
+async function llaveGfw() {
+  const r = await new SSMClient({}).send(
+    new GetParameterCommand({
+      Name: process.env.GFW_PARAMETRO,
+      WithDecryption: true,
+    }),
+  );
+  return r.Parameter!.Value!;
+}
 
 /** Hoy en Mérida (UTC-6 todo el año). */
 function hoyEnMerida() {
@@ -54,7 +66,7 @@ async function terrenoDe(
     (centro?.lat != null && centro.lng != null
       ? [[centro.lng, centro.lat] as [number, number]]
       : null);
-  const cenotes = pol ? JSON.stringify(cenotesCerca(pol)) : null;
+  const cenotes = pol ? cenotesCerca(pol) : null;
   try {
     const r = await coberturaDelTerreno(vertices, superficieM2);
     console.log(
@@ -63,8 +75,8 @@ async function terrenoDe(
         : `  ${expediente}: el polígono no cuadra con la superficie; no se mide`,
     );
     return {
-      terreno: r ? JSON.stringify(r.terreno) : null,
-      terrenoCeldas: r ? JSON.stringify(r.celdas) : null,
+      terreno: r?.terreno ?? null,
+      terrenoCeldas: r?.celdas ?? null,
       cenotes,
     };
   } catch (e) {
@@ -80,39 +92,66 @@ async function terrenoDe(
 async function impactoDe(
   aviso: Parameters<typeof explicaImpacto>[0] & { expediente: string },
   medido: {
-    terreno: string | null;
-    cenotes: string | null;
-    entorno?: string | null;
+    terreno: Terreno | null;
+    cenotes: Cenotes | null;
+    entorno?: Entorno | null;
   },
 ) {
   try {
-    const impacto = await explicaImpacto({
+    return await explicaImpacto({
       ...aviso,
-      terreno: medido.terreno ? (JSON.parse(medido.terreno) as Terreno) : null,
-      cenotes: medido.cenotes ? (JSON.parse(medido.cenotes) as Cenotes) : null,
-      entorno: medido.entorno ? (JSON.parse(medido.entorno) as Entorno) : null,
+      terreno: medido.terreno,
+      cenotes: medido.cenotes,
+      entorno: medido.entorno ?? null,
     });
-    return JSON.stringify(impacto);
   } catch (e) {
     console.error(`  ${aviso.expediente}: sin explicación del impacto:`, e);
     return null;
   }
 }
 
-type Registro = Parameters<typeof client.models.Aviso.create>[0];
+type Registro = Partial<Aviso> &
+  Pick<
+    Aviso,
+    | 'expediente'
+    | 'municipio'
+    | 'fechaPublicacion'
+    | 'fechaLimite'
+    | 'pdfUrl'
+    | 'pagina'
+  >;
 
-/** Crea o actualiza: el expediente identifica al aviso, no se duplica. */
+/** Cambia solo los campos dados de un aviso que ya existe. */
+async function cambia(expediente: string, campos: Partial<Aviso>) {
+  const { error } = await bd
+    .from('aviso')
+    .update({ ...campos, updatedAt: new Date().toISOString() })
+    .eq('expediente', expediente);
+  if (error) throw new Error(`${error.code}: ${error.message}`);
+}
+
+/** Todos los avisos. ponytail: una sola consulta; son ~20 al año. */
+async function todos() {
+  const { data, error } = await bd.from('aviso').select('*');
+  if (error) throw new Error(`${error.code}: ${error.message}`);
+  return data as Aviso[];
+}
+
+/**
+ * Crea o actualiza: el expediente identifica al aviso, no se duplica. Al
+ * actualizar solo cambian los campos que trae el registro.
+ */
 async function guarda(registro: Registro) {
-  const existente = await client.models.Aviso.get({
-    expediente: registro.expediente,
-  });
-  const { errors } = existente.data
-    ? await client.models.Aviso.update(registro)
-    : await client.models.Aviso.create(registro);
-  if (errors?.length) {
+  const { error } = await bd
+    .from('aviso')
+    .upsert(
+      { ...registro, updatedAt: new Date().toISOString() },
+      { onConflict: 'expediente' },
+    );
+  if (error) {
     console.error(
       `No se pudo guardar ${registro.expediente}:`,
-      JSON.stringify(errors),
+      `${error.code}: ${error.message}`,
     );
     return false;
   }
@@ -219,9 +258,8 @@ async function ingestaDiario(fecha: string) {
       localidad: aviso.localidad ?? null,
       tablajes: aviso.tablajes ?? null,
       superficieM2: aviso.superficieM2 ?? null,
-      // a.json() es AWSJSON en AppSync: viaja serializado, no como arreglo.
       coordenadasUtm: aviso.coordenadasUtm?.length
-        ? JSON.stringify(aviso.coordenadasUtm)
+        ? aviso.coordenadasUtm
         : null,
       lat: aviso.lat,
       lng: aviso.lng,
@@ -263,9 +301,7 @@ async function entornoDe(a: AvisoFederal) {
   // Cenotes solo si se sabe la localidad: a 5 km del centro del municipio
   // no dicen nada del terreno.
   const cenotes =
-    a.sobre === 'localidad'
-      ? JSON.stringify(cenotesCerca([[a.lng, a.lat]], radioM))
-      : null;
+    a.sobre === 'localidad' ? cenotesCerca([[a.lng, a.lat]], radioM) : null;
   try {
     const zona = await coberturaDeZona(a.lng, a.lat, radioM);
     if (!zona) return { cenotes, entorno: null };
@@ -280,7 +316,7 @@ async function entornoDe(a: AvisoFederal) {
       arbolesEstimadosHa:
         sup != null ? Math.round(sup * parteArbolada(zona) * 10) / 10 : null,
     };
-    return { cenotes, entorno: JSON.stringify(entorno) };
+    return { cenotes, entorno };
   } catch (e) {
     console.error(`  ${a.clave}: WorldCover no respondió:`, e);
     return { cenotes, entorno: null };
@@ -338,12 +374,11 @@ async function ingestaGacetas(anio: number, desde: number, hasta: number) {
  */
 async function gacetasNuevas() {
   const anio = Number(hoyEnMerida().slice(0, 4));
-  const { data, errors } = await client.models.Aviso.list({
-    filter: { fuente: { eq: 'gaceta_semarnat' } },
-    selectionSet: ['pdfUrl'],
-    limit: 1000,
-  });
-  if (errors?.length) throw new Error(JSON.stringify(errors));
+  const { data, error } = await bd
+    .from('aviso')
+    .select('pdfUrl')
+    .eq('fuente', 'gaceta_semarnat');
+  if (error) throw new Error(`${error.code}: ${error.message}`);
   const sufijo = `-${String(anio).slice(2)}.pdf`;
   const numeros = data
     .filter((a) => a.pdfUrl.endsWith(sufijo))
@@ -361,56 +396,43 @@ async function gacetasNuevas() {
 }
 
 async function recalculaTerreno() {
-  const { data, errors } = await client.models.Aviso.list({ limit: 1000 });
-  if (errors?.length) throw new Error(JSON.stringify(errors));
+  const data = await todos();
   let medidos = 0;
   for (const a of data) {
     // Los federales no tienen terreno: su zona se mide al cargar la gaceta
     // (volver a cargarla con {"gacetas":…} la recalcula).
     if (a.fuente === 'gaceta_semarnat') continue;
-    const vertices =
-      typeof a.coordenadasUtm === 'string'
-        ? (JSON.parse(a.coordenadasUtm) as Vertice[])
-        : null;
+    const vertices = a.coordenadasUtm as Vertice[] | null;
     const medido = await terrenoDe(a.expediente, vertices, a.superficieM2, a);
-    const r = await client.models.Aviso.update({
-      expediente: a.expediente,
-      ...medido,
-    });
-    if (r.errors?.length)
-      console.error(
-        `No se pudo guardar ${a.expediente}:`,
-        JSON.stringify(r.errors),
-      );
-    else if (medido.terreno) medidos++;
+    try {
+      await cambia(a.expediente, medido);
+      if (medido.terreno) medidos++;
+    } catch (e) {
+      console.error(`No se pudo guardar ${a.expediente}:`, e);
+    }
   }
   console.log(`Terreno medido en ${medidos} de ${data.length} aviso(s)`);
 }
 
 async function recalculaImpacto() {
-  const { data, errors } = await client.models.Aviso.list({ limit: 1000 });
-  if (errors?.length) throw new Error(JSON.stringify(errors));
+  const data = await todos();
   let explicados = 0;
   for (const a of data) {
     const impacto = await impactoDe(
       { ...a, terreno: undefined, cenotes: undefined, entorno: undefined },
       {
-        terreno: typeof a.terreno === 'string' ? a.terreno : null,
-        cenotes: typeof a.cenotes === 'string' ? a.cenotes : null,
-        entorno: typeof a.entorno === 'string' ? a.entorno : null,
+        terreno: a.terreno as Terreno | null,
+        cenotes: a.cenotes as Cenotes | null,
+        entorno: a.entorno as Entorno | null,
       },
     );
     if (!impacto) continue;
-    const r = await client.models.Aviso.update({
-      expediente: a.expediente,
-      impacto,
-    });
-    if (r.errors?.length)
-      console.error(
-        `No se pudo guardar ${a.expediente}:`,
-        JSON.stringify(r.errors),
-      );
-    else explicados++;
+    try {
+      await cambia(a.expediente, { impacto });
+      explicados++;
+    } catch (e) {
+      console.error(`No se pudo guardar ${a.expediente}:`, e);
+    }
   }
   console.log(`Impacto explicado en ${explicados} de ${data.length} aviso(s)`);
 }
@@ -423,38 +445,26 @@ const DIAS_VIGILANCIA = 365;
  * polígono. Un aviso que falla no detiene a los demás.
  */
 async function revisaAlertas() {
-  const llave = env.GFW_API_KEY;
+  const llave = await llaveGfw();
   const hoy = hoyEnMerida();
   const limite = new Date(`${hoy}T12:00:00Z`);
   limite.setUTCDate(limite.getUTCDate() - DIAS_VIGILANCIA);
-  const { data, errors } = await client.models.Aviso.list({
-    limit: 1000,
-    selectionSet: [
-      'expediente',
-      'coordenadasUtm',
-      'superficieM2',
-      'fechaPublicacion',
-    ],
-  });
-  if (errors?.length) throw new Error(JSON.stringify(errors));
+  const { data, error } = await bd
+    .from('aviso')
+    .select('expediente,coordenadasUtm,superficieM2,fechaPublicacion')
+    .gte('fechaPublicacion', limite.toISOString().slice(0, 10));
+  if (error) throw new Error(`${error.code}: ${error.message}`);
   let revisados = 0;
   let conAlertas = 0;
   for (const a of data) {
-    if (a.fechaPublicacion < limite.toISOString().slice(0, 10)) continue;
     const pol = poligonoEnLatLng(
-      typeof a.coordenadasUtm === 'string'
-        ? (JSON.parse(a.coordenadasUtm) as Vertice[])
-        : null,
+      a.coordenadasUtm as Vertice[] | null,
       a.superficieM2,
     );
     if (!pol) continue;
     try {
       const alertas = await alertasEn(pol, a.fechaPublicacion, hoy, llave);
-      const r = await client.models.Aviso.update({
-        expediente: a.expediente,
-        alertas: JSON.stringify(alertas),
-      });
-      if (r.errors?.length) throw new Error(JSON.stringify(r.errors));
+      await cambia(a.expediente, { alertas });
       revisados++;
       if (alertas.antes || alertas.despues) {
         conAlertas++;

@@ -5,7 +5,7 @@
  *   GFW_API_KEY=… npx tsx scripts/prueba-datos/prueba-desmonte.ts   # además, consulta real
  */
 import assert from 'node:assert/strict';
-import { alertasEn, resumeAlertas } from '../../amplify/shared/desmonte';
+import { alertasEn, resumeAlertas } from '../../compartido/desmonte';
 import { ligaCorreo, textoDenuncia } from '../../src/denuncia';
 
 // Antes y después de la publicación se cuentan por separado.

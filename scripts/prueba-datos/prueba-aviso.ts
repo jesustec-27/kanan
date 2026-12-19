@@ -1,6 +1,6 @@
 /**
  * Prueba de regresión de la extracción: corre el mismo código que la función
- * diaria (amplify/shared/diario-oficial.ts) sobre ediciones reales y compara
+ * diaria (compartido/diario-oficial.ts) sobre ediciones reales y compara
  * contra los avisos verificados a mano.
  *
  *   npx tsx scripts/prueba-datos/prueba-aviso.ts              # las 9 ediciones conocidas
@@ -10,10 +10,7 @@
  * unos centavos de Textract y Bedrock. No escribe nada en la base de datos.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
-import {
-  avisosDelDia,
-  MODELO_BEDROCK,
-} from '../../amplify/shared/diario-oficial';
+import { avisosDelDia, MODELO_BEDROCK } from '../../compartido/diario-oficial';
 
 const SALIDA = new URL('./salida/', import.meta.url).pathname;
 

@@ -1,4 +1,4 @@
-import type { CeldasArboles } from '../amplify/shared/terreno';
+import type { CeldasArboles } from '../compartido/terreno';
 
 type Coleccion = {
   type: 'FeatureCollection';

@@ -5,3 +5,4 @@ package-lock.json
 # documentos que escribe Jesús, no los toca el formateador
 CLAUDE.md
 docs/
+compartido/basedatos.ts

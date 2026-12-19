@@ -5,15 +5,12 @@
  *   npx tsx scripts/prueba-datos/prueba-impacto.ts
  */
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { Amplify } from 'aws-amplify';
-import { generateClient } from 'aws-amplify/data';
-import type { Schema } from '../../amplify/data/resource';
-import { nivelDeImpacto } from '../../amplify/shared/impacto';
-import { cenotesCerca } from '../../amplify/shared/cenotes';
-import { poligonoEnLatLng } from '../../amplify/shared/coordenadas';
-import { explicaImpacto } from '../../amplify/shared/diario-oficial';
-import type { Terreno } from '../../amplify/shared/terreno';
+import type { Aviso } from '../../compartido/aviso';
+import { nivelDeImpacto } from '../../compartido/impacto';
+import { cenotesCerca } from '../../compartido/cenotes';
+import { poligonoEnLatLng } from '../../compartido/coordenadas';
+import { explicaImpacto } from '../../compartido/diario-oficial';
+import type { Terreno } from '../../compartido/terreno';
 
 // Reglas: casos fijos.
 const fuente = { nombre: 'x', anio: 2021, resolucionM: 10, url: '' };
@@ -103,9 +100,10 @@ assert.equal(
 console.log('Reglas del nivel y cenotes: bien\n');
 
 // Bedrock con los avisos reales.
-Amplify.configure(JSON.parse(await readFile('amplify_outputs.json', 'utf8')));
-const client = generateClient<Schema>();
-const { data } = await client.models.Aviso.list({ authMode: 'identityPool' });
+const { backend } = await import('./conexion');
+const { data: filas, error } = await backend.from('aviso').select('*');
+if (error) throw new Error(error.message);
+const data = filas as Aviso[];
 const leer = <T>(v: unknown) =>
   typeof v === 'string' ? (JSON.parse(v) as T) : (v as T);
 

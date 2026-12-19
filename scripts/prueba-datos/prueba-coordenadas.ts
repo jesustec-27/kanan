@@ -8,7 +8,7 @@ import {
   centroEnLatLng,
   poligonoEnLatLng,
   type Vertice,
-} from '../../amplify/shared/coordenadas';
+} from '../../compartido/coordenadas';
 
 const v = (x: number, y: number): Vertice => ({ x, y });
 

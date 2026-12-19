@@ -4,11 +4,8 @@
  *
  *   npx tsx scripts/prueba-datos/prueba-terreno.ts
  */
-import { BORDE_M, coberturaDelTerreno } from '../../amplify/shared/terreno';
-import {
-  poligonoEnLatLng,
-  type Vertice,
-} from '../../amplify/shared/coordenadas';
+import { BORDE_M, coberturaDelTerreno } from '../../compartido/terreno';
+import { poligonoEnLatLng, type Vertice } from '../../compartido/coordenadas';
 
 const v = (pares: number[][]): Vertice[] => pares.map(([x, y]) => ({ x, y }));
 

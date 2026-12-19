@@ -115,7 +115,7 @@ Lo que se aprende:
    muestran solo la zona aproximada y lo dicen. La misma comprobación deberá
    usarse antes de medir vegetación en un polígono.
 2. **Hecho (17 dic):** la función diaria mide la cobertura con WorldCover
-   (`amplify/shared/terreno.ts`) y la guarda en `Aviso.terreno`; la ficha
+   (`compartido/terreno.ts`) y la guarda en `Aviso.terreno`; la ficha
    muestra las hectáreas de árboles y el resto de coberturas, con fuente y año.
    Para recalcular los avisos ya guardados: invocar la función con
    `{"detail":{"recalcularTerreno":true}}`. Se midieron 8 de 11: además de los
