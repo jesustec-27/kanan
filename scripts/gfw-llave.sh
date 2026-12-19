@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Saca una llave de la API de Global Forest Watch (gratis, dura un año).
+#
+# Antes: crea tu cuenta (una sola vez) con
+#   curl -X POST https://data-api.globalforestwatch.org/auth/sign-up \
+#     -H 'Content-Type: application/json' -d '{"name":"Tu nombre","email":"tu@correo"}'
+# y pon tu contraseña con la liga que te llega por correo.
+#
+# Luego corre este script en tu propia terminal: pide correo y contraseña sin
+# mostrarlos ni guardarlos, y solo imprime la llave. Guárdala como secreto:
+#   npx ampx sandbox secret set GFW_API_KEY
+# y en la consola de Amplify (Hosting → Secretos) para la rama main.
+set -euo pipefail
+API=https://data-api.globalforestwatch.org
+
+read -rp 'Correo de tu cuenta de GFW: ' correo
+read -rsp 'Contraseña: ' clave
+echo
+
+token=$(curl -sf -X POST "$API/auth/token" \
+  --data-urlencode "username=$correo" --data-urlencode "password=$clave" |
+  python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["access_token"])')
+unset clave
+
+curl -sf -X POST "$API/auth/apikey" \
+  -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+  -d "{\"alias\":\"kanan-luum\",\"organization\":\"Kanan Lu'um\",\"email\":\"$correo\",\"domains\":[]}" |
+  python3 -c 'import json,sys; print("Tu llave:", json.load(sys.stdin)["data"]["api_key"])'

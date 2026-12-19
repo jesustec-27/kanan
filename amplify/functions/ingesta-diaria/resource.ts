@@ -1,4 +1,4 @@
-import { defineFunction } from '@aws-amplify/backend';
+import { defineFunction, secret } from '@aws-amplify/backend';
 
 /**
  * Lee el Diario Oficial del día y guarda los avisos de consulta pública.
@@ -21,4 +21,8 @@ export const ingestaDiaria = defineFunction({
   memoryMB: 1024,
   runtime: 22,
   resourceGroupName: 'data',
+  // Llave de la API de Global Forest Watch (alertas de desmonte). Se guarda
+  // como secreto: `npx ampx sandbox secret set GFW_API_KEY` y, para main, en
+  // la consola de Amplify. Cómo sacarla: scripts/gfw-llave.sh.
+  environment: { GFW_API_KEY: secret('GFW_API_KEY') },
 });

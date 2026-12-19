@@ -28,6 +28,9 @@ const schema = a
         // aproximado y lo que la gaceta declara que se desmontará (Entorno,
         // en amplify/shared/terreno.ts).
         entorno: a.json(),
+        // Alertas de desmonte de Global Forest Watch en el terreno (Alertas,
+        // en amplify/shared/desmonte.ts). Solo avisos con polígono.
+        alertas: a.json(),
 
         tipoProyecto: a.string(),
         nombreProyecto: a.string(),
