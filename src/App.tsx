@@ -1245,8 +1245,9 @@ function Desmonte({ aviso: a }: { aviso: AvisoBD }) {
           {al.despues && (
             <p>
               <strong>{ha(al.despues.hectareas)} ha</strong> con pérdida de
-              vegetación desde el {fechaCorta(al.despues.primera)}, con el
-              permiso todavía en trámite.
+              vegetación desde el {fechaCorta(al.despues.primera)},{' '}
+              <strong>después</strong> de que se publicó la solicitud de
+              permiso.
             </p>
           )}
           <p className="tenue">

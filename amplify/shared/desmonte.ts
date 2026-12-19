@@ -19,6 +19,12 @@ export const FUENTE_ALERTAS = {
   url: 'https://www.globalforestwatch.org',
 };
 
+/**
+ * Menos de media hectárea (unos 7 cuadros) en un periodo no se cuenta: un
+ * cuadro suelto suele ser una nube, una sombra o un árbol caído.
+ */
+export const MIN_HA = 0.5;
+
 /** Cuántos días antes de la publicación se busca (desmonte adelantado). */
 export const DIAS_ANTES = 365;
 
@@ -54,21 +60,41 @@ export async function alertasEn(
   d.setUTCDate(d.getUTCDate() - DIAS_ANTES);
   const desde = d.toISOString().slice(0, 10);
   const anillo = [...pol, pol[0]];
-  const r = await fetch(`${API}/dataset/${DATASET}/latest/query/json`, {
+  // «latest» redirige a la versión del día y en la redirección se pierde la
+  // llave: se pide primero cuál es la versión (no necesita llave).
+  const v = await fetch(`${API}/dataset/${DATASET}/latest`);
+  if (!v.ok) throw new Error(`GFW ${v.status} al pedir la versión`);
+  const { version } = ((await v.json()) as { data: { version: string } }).data;
+  const r = await fetch(`${API}/dataset/${DATASET}/${version}/query/json`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-api-key': llave },
     body: JSON.stringify({
       sql:
-        `SELECT latitude, longitude, ${DATASET}__date AS fecha, area__ha AS ha ` +
-        `FROM results WHERE ${DATASET}__date >= '${desde}' ` +
-        `AND ${DATASET}__confidence = 'high'`,
+        // area__ha y filtrar por confianza en el WHERE hacen fallar la
+        // consulta en este dataset: se piden aparte y se filtran aquí.
+        `SELECT latitude, longitude, ${DATASET}__date AS fecha, ` +
+        `${DATASET}__confidence AS confianza ` +
+        `FROM results WHERE ${DATASET}__date >= '${desde}'`,
       geometry: { type: 'Polygon', coordinates: [anillo] },
     }),
   });
   if (!r.ok) throw new Error(`GFW ${r.status}: ${await r.text()}`);
-  const filas = ((await r.json()) as { data: Fila[] }).data;
+  const filas = (
+    (await r.json()) as { data: (Omit<Fila, 'ha'> & { confianza: string })[] }
+  ).data
+    // Solo alta confianza: las de baja suelen ser nubes o cosechas.
+    .filter((f) => f.confianza === 'high')
+    .map((f) => ({ ...f, ha: haDeCuadro(f.latitude) }));
   return resumeAlertas(filas, fechaPublicacion, desde, hoy);
 }
+
+/**
+ * Área de un cuadro del dataset: 1/4000 de grado por lado (los mosaicos de
+ * 10° traen 40,000 cuadros), unos 26 × 28 m en Yucatán.
+ */
+const LADO = 10 / 40_000;
+export const haDeCuadro = (lat: number) =>
+  (LADO * 111_320 * Math.cos((lat * Math.PI) / 180) * LADO * 110_574) / 10_000;
 
 export function resumeAlertas(
   filas: Fila[],
@@ -77,7 +103,7 @@ export function resumeAlertas(
   hoy: string,
 ): Alertas {
   const periodo = (xs: Fila[]): Periodo | null => {
-    if (!xs.length) return null;
+    if (xs.reduce((s, x) => s + Number(x.ha), 0) < MIN_HA) return null;
     const fechas = xs.map((x) => x.fecha).sort();
     return {
       hectareas:
@@ -86,14 +112,20 @@ export function resumeAlertas(
       ultima: fechas.at(-1)!,
     };
   };
+  const antes = periodo(filas.filter((f) => f.fecha < fechaPublicacion));
+  const despues = periodo(filas.filter((f) => f.fecha >= fechaPublicacion));
+  // En el mapa, solo los cuadros de los periodos que cuentan.
+  const cuenta = (f: Fila) =>
+    f.fecha < fechaPublicacion ? Boolean(antes) : Boolean(despues);
   return {
     fuente: FUENTE_ALERTAS,
     consultado: hoy,
     desde,
-    antes: periodo(filas.filter((f) => f.fecha < fechaPublicacion)),
-    despues: periodo(filas.filter((f) => f.fecha >= fechaPublicacion)),
+    antes,
+    despues,
     // ponytail: hasta 2,000 cuadros (180 ha); un terreno de Kanan tiene menos.
     puntos: filas
+      .filter(cuenta)
       .slice(0, 2000)
       .map((f) => [
         Math.round(f.longitude * 1e5) / 1e5,

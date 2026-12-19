@@ -126,3 +126,14 @@ Unión de `cenotes-y-semarnat` a `main` con `--no-ff` (c1d3db6; se deshace con
 En producción: terreno y cenotes recalculados (8 de 11 avisos con terreno),
 gacetas de Semarnat 55 a 62 cargadas (24 proyectos) e impacto explicado en 35
 de 35. Se usó el skill `aws-amplify` (Gen 2).
+
+## 2026-12-18 · Alertas de desmonte y denuncia (rama `desmonte-y-denuncia`)
+
+Cada mañana la función diaria consulta las alertas de pérdida de vegetación de
+Global Forest Watch (UMD GLAD DIST-ALERT, alta confianza, desde media hectárea)
+dentro del polígono de cada aviso, un año antes y después de publicado. La
+ficha muestra «Posible desmonte» y una denuncia popular ante Profepa ya
+escrita (art. 190 LGEEPA), que la persona revisa y envía. Se usó el skill
+`aws-amplify` (Gen 2: secreto `GFW_API_KEY` con `secret()` en la función y
+campo opcional `alertas` en Amplify Data). Probado en la sandbox: 8 terrenos
+revisados, 2 con alertas. Aún no se une a `main`.

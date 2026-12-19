@@ -11,21 +11,22 @@ import { ligaCorreo, textoDenuncia } from '../../src/denuncia';
 // Antes y después de la publicación se cuentan por separado.
 const al = resumeAlertas(
   [
-    { latitude: 21, longitude: -89.6, fecha: '2026-03-02', ha: 0.09 },
-    { latitude: 21, longitude: -89.6, fecha: '2026-03-20', ha: 0.09 },
-    { latitude: 21, longitude: -89.6, fecha: '2026-06-10', ha: 0.09 },
+    { latitude: 21, longitude: -89.6, fecha: '2026-03-02', ha: 0.3 },
+    { latitude: 21, longitude: -89.6, fecha: '2026-03-20', ha: 0.3 },
+    // Un solo cuadro después: no cuenta (menos de MIN_HA).
+    { latitude: 21, longitude: -89.6, fecha: '2026-06-10', ha: 0.07 },
   ],
   '2026-06-01',
   '2025-06-01',
   '2026-12-18',
 );
 assert.deepEqual(al.antes, {
-  hectareas: 0.18,
+  hectareas: 0.6,
   primera: '2026-03-02',
   ultima: '2026-03-20',
 });
-assert.equal(al.despues?.primera, '2026-06-10');
-assert.equal(al.puntos.length, 3);
+assert.equal(al.despues, null);
+assert.equal(al.puntos.length, 2);
 assert.equal(
   resumeAlertas([], '2026-06-01', '2025-06-01', '2026-12-18').antes,
   null,
@@ -59,6 +60,7 @@ for (const parte of [
   'Temozón Norte, Mérida',
   '21.08123, -89.61235',
   'antes de que se publicara',
+  '0.6 ha',
   'página 6',
 ])
   assert.ok(texto.includes(parte), `falta «${parte}»`);
