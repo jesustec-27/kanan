@@ -23,7 +23,7 @@ Ningún otro servicio cruza el polígono exacto que trae cada aviso con datos de
 
 - Plazo de 5 días hábiles desde la publicación; la MIA solo se consulta en persona en la SDS (calle 64 núm. 437 entre 53 y 47-A, Centro, Mérida).
 - La gente comparte avisos por WhatsApp en grupos de la colonia o el ejido.
-- La función diaria corre a las 7:00 en Mérida; Amplify Gen 2 en us-east-1, dentro del plan gratuito.
+- La función diaria corre a las 7:00 en Mérida; Amplify Gen 3 en us-east-1, dentro del plan gratuito.
 
 ## Capabilities and Constraints
 

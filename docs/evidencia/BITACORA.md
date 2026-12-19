@@ -146,3 +146,15 @@ Secreto `GFW_API_KEY` de la rama main en Parameter Store (SecureString). La
 ruta correcta la marca `AMPLIFY_SSM_ENV_CONFIG` de la función
 (`…/main-branch-<hash>/…`). Revisión en producción: 8 terrenos, 2 con
 alertas (030/2026 y 220/2025). Se usó el skill `aws-amplify` (Gen 2).
+
+## 2026-12-19 · Mudanza de Gen 2 a Gen 3 (rama `gen3`)
+
+Se usó el skill `aws-amplify` (Gen 3). `aws amplifygen3 local init --type fullstack`,
+migración con la tabla `aviso`, la tabla `administrador` y sus reglas por fila (`anon`
+lee; solo administradores escriben), cliente `@aws-amplifygen3/backend-client-js` en
+la app y en la ingesta. La ingesta diaria pasó a una Lambda con regla de EventBridge
+(`ingesta/plantilla.yaml`), porque Gen 3 no tiene tareas programadas. Probado en local:
+la ingesta del 2026-06-01 (Textract + Bedrock) guardó 007/2026; `prueba-permisos.ts`,
+4 de 4 reglas bien. `aws amplifygen3 create` y `deploy` a `preview`
+(https://preview-bqoy--kanan-luum.amplify.app): migración aplicada, 35 avisos copiados
+de DynamoDB, reglas bien contra el backend en la nube.
