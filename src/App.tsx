@@ -234,35 +234,53 @@ export default function App() {
   }, [avisos, municipio, busqueda]);
   const abiertos = visibles.filter((a) => a.urgencia !== 'cerrado');
   const cerrados = visibles.filter((a) => a.urgencia === 'cerrado');
-  const puntos = useMemo(() => {
-    // Los federales de un mismo municipio comparten el centro: se acomodan en
-    // círculo a su alrededor (~600 m) para que se puedan elegir uno por uno.
-    const enMunicipio = new Map<string, number>();
-    return visibles.flatMap((a) => {
-      if (a.lat == null || a.lng == null) return [];
+  // Dónde se dibuja cada proyecto. Los federales que comparten punto (el
+  // centro de la misma localidad o municipio) se acomodan en espiral a su
+  // alrededor (~200 m) para elegirlos uno por uno. Se calcula con todos los
+  // avisos, ordenados por expediente, para que un proyecto no cambie de lugar
+  // al filtrar; el mapa usa este mismo punto para su círculo y su cámara.
+  const posiciones = useMemo(() => {
+    const r = new Map<string, { lat: number; lng: number }>();
+    const enPunto = new Map<string, number>();
+    for (const a of [...avisos].sort((x, y) =>
+      x.expediente.localeCompare(y.expediente),
+    )) {
+      if (a.lat == null || a.lng == null) continue;
       let { lat, lng } = a;
       if (federal(a)) {
-        const i = enMunicipio.get(a.municipio) ?? 0;
-        enMunicipio.set(a.municipio, i + 1);
+        const clave = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+        const i = enPunto.get(clave) ?? 0;
+        enPunto.set(clave, i + 1);
         if (i > 0) {
           const ang = i * 2.4; // ángulo dorado: no se enciman
-          const r = 0.004 + 0.0012 * Math.sqrt(i);
-          lat += r * Math.sin(ang);
-          lng += r * Math.cos(ang);
+          const d = 0.0018 + 0.0007 * Math.sqrt(i);
+          lat += d * Math.sin(ang);
+          lng += d * Math.cos(ang);
         }
       }
-      return [
-        {
-          expediente: a.expediente,
-          lat,
-          lng,
-          urgencia: a.urgencia,
-          ha: haArboles(a),
-          federal: federal(a),
-        },
-      ];
-    });
-  }, [visibles]);
+      r.set(a.expediente, { lat, lng });
+    }
+    return r;
+  }, [avisos]);
+
+  const puntos = useMemo(
+    () =>
+      visibles.flatMap((a) => {
+        const p = posiciones.get(a.expediente);
+        return p
+          ? [
+              {
+                expediente: a.expediente,
+                ...p,
+                urgencia: a.urgencia,
+                ha: haArboles(a),
+                federal: federal(a),
+              },
+            ]
+          : [];
+      }),
+    [visibles, posiciones],
+  );
 
   // Abrir una ficha agrega una entrada al historial, para que el botón
   // "atrás" del teléfono la cierre en vez de sacar a la persona de Kanan.
@@ -331,7 +349,14 @@ export default function App() {
               puntos={puntos}
               onElegir={abrir}
               satelite={escritorio}
-              foco={escritorio ? avisoAbierto : null}
+              foco={
+                escritorio && avisoAbierto
+                  ? {
+                      ...avisoAbierto,
+                      ...posiciones.get(avisoAbierto.expediente),
+                    }
+                  : null
+              }
               desmonte={desmonte}
             />
           </Suspense>
@@ -831,7 +856,11 @@ function Ficha({
           <Desmonte aviso={a} />
           <CenotesCerca aviso={a} />
           {t && <Cobertura medicion={t} />}
-          <Denuncia aviso={a} medido={Boolean(t)} />
+          {/* Solo mientras la consulta sigue abierta; se apaga sola al
+              vencer el plazo, que se calcula con la fecha de hoy. */}
+          {a.urgencia !== 'cerrado' && (
+            <Denuncia aviso={a} medido={Boolean(t)} />
+          )}
           {a.urgencia !== 'cerrado' &&
             (federal(a) ? (
               <PedirConsulta aviso={a} />
