@@ -854,7 +854,10 @@ function Ficha({
           )}
           {a.urgencia !== 'cerrado' &&
             (federal(a) ? (
-              <PedirConsulta aviso={a} />
+              <>
+                <PedirConsulta aviso={a} />
+                <Observaciones aviso={a} />
+              </>
             ) : (
               <>
                 <ComoOpinar aviso={a} />
@@ -1357,7 +1360,8 @@ function Denuncia({ aviso: a, medido }: { aviso: AvisoBD; medido: boolean }) {
 }
 
 /**
- * Escrito para entregar en la SDS: las preguntas de la IA que la persona
+ * Escrito para entregar: a la SDS (observaciones) o, en los federales, a
+ * Semarnat (solicitud de consulta). Las preguntas de la IA que la persona
  * marque más lo que escriba con sus palabras.
  */
 function Observaciones({ aviso: a }: { aviso: AvisoBD }) {
@@ -1372,6 +1376,7 @@ function Observaciones({ aviso: a }: { aviso: AvisoBD }) {
     municipio: a.municipio,
     localidad: a.localidad,
     fechaPublicacion: a.fechaPublicacion,
+    fuente: federal(a) ? 'gaceta_semarnat' : 'diario_oficial',
     pdfUrl: a.pdfUrl,
     pagina: a.pagina,
     preguntas: preguntas
@@ -1394,11 +1399,16 @@ function Observaciones({ aviso: a }: { aviso: AvisoBD }) {
   };
   return (
     <details className="widget denuncia">
-      <summary>Escribe tus observaciones</summary>
+      <summary>
+        {federal(a)
+          ? 'Escribe tu solicitud de consulta'
+          : 'Escribe tus observaciones'}
+      </summary>
       <p>
-        Arma aquí el escrito para entregar en la Secretaría. Copia el texto,
-        imprímelo, fírmalo y llévalo antes de que se venza el plazo. Kanan Lu'um
-        no lo envía.
+        Arma aquí el escrito para entregar en{' '}
+        {federal(a) ? 'Semarnat' : 'la Secretaría'}. Copia el texto, imprímelo,
+        fírmalo y llévalo antes de que se venza el plazo. Kanan Lu'um no lo
+        envía.
       </p>
       <label className="campo">
         Lo que te preocupa, con tus palabras

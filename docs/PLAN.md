@@ -130,7 +130,7 @@ Meta: cerrar el ciclo completo, del aviso publicado a la notificación.
 
 - [x] **Decisión del 18 dic: sin login para el público.** Cualquiera entra y lee todo desde su celular, sin cuenta ni contraseña. Amplify Auth se queda solo porque da el acceso de invitado (`allow.guest()`) y el grupo `admin`; no hay pantalla de login.
 - [ ] Alertas sin cuenta: **en pausa (20 dic)**. Falta decidir cómo avisar a la gente; el correo con SES es una opción, no la decisión. Mientras tanto, el botón "Compartir por WhatsApp" cubre la difusión.
-- [x] Generador de observaciones. **Hecho el 20 dic, sin llamar a Bedrock desde la app:** la persona escribe con sus palabras y marca las preguntas para la MIA que Bedrock ya redactó en la ingesta; la ficha arma el escrito para la SDS y lo copia (`src/observaciones.ts`). Así no hay un servicio público que cualquiera pueda usar para gastar Bedrock.
+- [x] Generador de observaciones. **Hecho el 20 dic, sin llamar a Bedrock desde la app:** la persona escribe con sus palabras y marca las preguntas para la MIA que Bedrock ya redactó en la ingesta; la ficha arma el escrito para la SDS y lo copia (`src/observaciones.ts`). En los avisos federales arma la solicitud de consulta pública a Semarnat (LGEEPA art. 34; Reglamento, art. 40). Así no hay un servicio público que cualquiera pueda usar para gastar Bedrock.
 - [ ] Contador público de impacto: avisos detectados, personas suscritas, alertas enviadas.
 - [ ] Pruebas con 3–5 personas reales (vecinos, alguien de un colectivo); anotar qué no entienden y corregir.
 - [ ] Manejo de errores: PDF que no existe, OCR vacío, respuesta inválida de Bedrock.
