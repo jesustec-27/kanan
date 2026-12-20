@@ -221,3 +221,11 @@ simple y toma el 409 como "ya estaba". Prueba de punta a punta en Chrome sin ven
 sobre preview: suscripción a Ucú, envío con `prueba-notificacion.ts` → FCM 201; después
 de "Dejar de recibir" → 410. Llave privada VAPID en Parameter Store
 (`/kanan/VAPID_PRIVADA`). Ícono propio (albarrada con árbol) en lugar del logo de Vite.
+
+## 2026-12-20 · README para el jurado
+
+`README.md` reescrito en inglés: problema, funciones, arquitectura, servicios de AWS,
+confianza y privacidad, reglas de acceso, manejo de errores, metodología, cómo se
+construyó (skill `aws-amplify` y evidencia), cómo correrlo, pruebas, fuentes de datos,
+costo y límites. Capturas tomadas del sitio de producción (`docs/capturas/`). No tocó
+Amplify; no se usó el skill.

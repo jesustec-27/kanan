@@ -140,7 +140,7 @@ Meta: cerrar el ciclo completo, del aviso publicado a la notificación.
 Meta: entregar el 14 de enero con la app estable.
 
 - [ ] Congelar funciones el 11 de enero; solo corregir errores.
-- [ ] README completo (ver sección de entregables).
+- [x] README completo (ver sección de entregables). **Hecho el 20 dic, en inglés para el jurado**, con capturas reales del sitio publicado (`docs/capturas/`). Falta elegir la licencia.
 - [ ] Grabar el video de menos de 3 minutos.
 - [ ] Escribir el artículo de más de 500 palabras.
 - [ ] Revisar que la app funcione en celular y computadora, sin sesión iniciada.
