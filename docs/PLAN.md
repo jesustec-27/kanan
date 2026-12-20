@@ -121,7 +121,7 @@ Meta: que una persona entre y entienda en 10 segundos qué está en consulta cer
 - [x] Ficha de cada proyecto: qué es, dónde, cuántos días hábiles quedan, dónde consultar la MIA y la liga al aviso original con su página. **El horario no viene en los avisos:** en vez de inventarlo, la ficha da el teléfono de la SDS que sí viene en el pie del aviso.
 - [x] Botón "Compartir por WhatsApp" con mensaje listo para reenviar (`wa.me`). La liga abre directo la ficha (`?aviso=<expediente>`).
 - [x] Lista y filtro por municipio; diseño pensado primero para celular.
-- [x] Aviso visible: "Información extraída automáticamente; verifica en el documento oficial". Los avisos que nadie ha revisado lo dicen también.
+- [x] Aviso visible: "Información extraída automáticamente; verifica en el documento oficial". Sin revisión humana (decisión del 20 dic): la ficha solo advierte cuando la IA leyó el aviso con confianza baja.
 - [x] Pasada de animación (skill `genjutsu`, modo `cast`) y revisión final de diseño (skill `impeccable`). **Hecho:** la ficha sube y baja como hoja y el mapa vuela al municipio. Se corrigieron todos los hallazgos de la revisión: el botón atrás, el mapa que fallaba en silencio, búsqueda, copia sin conexión y nombres largos (ver `docs/arquitectura.md`).
 
 ### Semana 3 · 4–10 ene · Alertas y pulido
@@ -129,7 +129,7 @@ Meta: que una persona entre y entienda en 10 segundos qué está en consulta cer
 Meta: cerrar el ciclo completo, del aviso publicado a la notificación.
 
 - [x] **Decisión del 18 dic: sin login para el público.** Cualquiera entra y lee todo desde su celular, sin cuenta ni contraseña. Amplify Auth se queda solo porque da el acceso de invitado (`allow.guest()`) y el grupo `admin`; no hay pantalla de login.
-- [ ] Alertas sin cuenta **por correo** (decisión del 20 dic): confirmación por liga y baja en un clic, con Amazon SES.
+- [ ] Alertas sin cuenta: **en pausa (20 dic)**. Falta decidir cómo avisar a la gente; el correo con SES es una opción, no la decisión. Mientras tanto, el botón "Compartir por WhatsApp" cubre la difusión.
 - [x] Generador de observaciones. **Hecho el 20 dic, sin llamar a Bedrock desde la app:** la persona escribe con sus palabras y marca las preguntas para la MIA que Bedrock ya redactó en la ingesta; la ficha arma el escrito para la SDS y lo copia (`src/observaciones.ts`). Así no hay un servicio público que cualquiera pueda usar para gastar Bedrock.
 - [ ] Contador público de impacto: avisos detectados, personas suscritas, alertas enviadas.
 - [ ] Pruebas con 3–5 personas reales (vecinos, alguien de un colectivo); anotar qué no entienden y corregir.

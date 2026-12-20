@@ -778,9 +778,6 @@ function Ficha({
                     : `Quedan ${a.dias} días hábiles`}
               </span>
               <span className="chip">Expediente {a.expediente}</span>
-              {a.estado !== 'publicado' && (
-                <span className="chip">Sin revisar por una persona</span>
-              )}
             </p>
           </header>
 
@@ -891,8 +888,8 @@ function Ficha({
           <p className="advertencia">
             Información extraída automáticamente; verifica en el documento
             oficial.
-            {a.estado !== 'publicado' &&
-              ' Este aviso aún no lo revisa una persona.'}
+            {a.confianza === 'baja' &&
+              ' La lectura de este aviso salió dudosa: revísalo con más cuidado.'}
           </p>
 
           {/* Una consulta cerrada ya no se puede revisar: lo útil es el aviso
