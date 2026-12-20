@@ -209,3 +209,15 @@ denuncia se juntaron en un bloque "Participa" justo después del plazo: una lín
 entregar, dónde y hasta cuándo; botón principal con el color del plazo para el escrito y
 botón secundario para denunciar. Las razones del nivel de impacto quedan plegadas. Skill
 `impeccable` (no se usó `aws-amplify`: no tocó Amplify).
+
+## 2026-12-20 · Notificaciones del navegador por municipio
+
+Se usó el skill `aws-amplify` (Gen 3): `aws amplifygen3 local migration create` para la
+tabla `suscripcion_push` (el público solo hace insert; nadie lee; solo direcciones de
+servicios de notificaciones), y despliegue de la rama `notificaciones` al entorno
+`preview`. `prueba-permisos.ts` contra preview: 8 de 8. Hallazgo: con solo `insert`, el
+público no puede hacer upsert (`ON CONFLICT` pide leer la tabla): la app hace insert
+simple y toma el 409 como "ya estaba". Prueba de punta a punta en Chrome sin ventana
+sobre preview: suscripción a Ucú, envío con `prueba-notificacion.ts` → FCM 201; después
+de "Dejar de recibir" → 410. Llave privada VAPID en Parameter Store
+(`/kanan/VAPID_PRIVADA`). Ícono propio (albarrada con árbol) en lugar del logo de Vite.

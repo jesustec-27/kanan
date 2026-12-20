@@ -20,6 +20,7 @@ import {
   VAPID_PUBLICA,
 } from '../../compartido/notificaciones';
 
+process.env.AWS_REGION ??= 'us-east-1';
 const municipio = process.argv[2];
 const url = process.env.AMPLIFY_BACKEND_URL;
 if (!municipio || !url) {

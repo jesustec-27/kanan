@@ -41,7 +41,7 @@ Concurso: **Amplify Your Ideas** (AWS Builder Center), categoría `#social-good`
 - **OCR:** Amazon Textract (los avisos suelen venir como imagen escaneada).
 - **IA:** Amazon Bedrock, para convertir el texto del aviso a JSON. Antes de elegir el modelo, revisa cuáles están habilitados en la cuenta; prefiere uno pequeño y barato.
 - **Mapa:** MapLibre con Amazon Location Service.
-- **Alertas:** canal por decidir (en pausa desde el 20 dic; el correo con Amazon SES es una opción). WhatsApp Business se descartó el 20 dic. El botón "Compartir por WhatsApp" usa `wa.me`, sin trámite.
+- **Alertas:** notificaciones del navegador (Web Push), decisión del 20 dic: gratis, sin cuenta, sin correo ni dominio. Las manda la ingesta diaria con `web-push`; la llave privada VAPID está en Parameter Store (`/kanan/VAPID_PRIVADA`). En iPhone solo funcionan con Kanan agregada a la pantalla de inicio. Correo y WhatsApp Business se descartaron el 20 dic (costo o trámite). El botón "Compartir por WhatsApp" usa `wa.me`, sin trámite.
 - **Región:** `us-east-1`.
 
 ---
@@ -54,10 +54,10 @@ Diario Oficial (PDF) → Función diaria → Textract → Bedrock → Amplify Da
                                                                  │
                           ┌──────────────────────────────────────┤
                           ▼                                      ▼
-                   App web (mapa, fichas)              Función de alertas
+                   App web (mapa, fichas)          Notificaciones (en la ingesta)
                           │                                      │
                           ▼                                      ▼
-                       Persona  ◄────────────────  Correo
+                       Persona  ◄────────────────  Notificación del navegador
                           │
                           ▼
               Botón "Compartir por WhatsApp" → grupos de la colonia o ejido
@@ -89,10 +89,10 @@ Fuente secundaria (después del MVP): la **Gaceta Ecológica** de Semarnat (proy
   - `fechaPublicacion`, `fechaLimite` (5 días hábiles después; sin fines de semana ni días inhábiles oficiales)
   - `pdfUrl`, `pagina`, `textoOriginal`, `resumen`
   - `lat`, `lng` (aproximados), `estado` (`pendiente_revision` | `publicado`), `confianza`
-- **Suscripcion:** lista de municipios y canal, **sin cuenta de usuario**. El canal está por decidir (ver `docs/PLAN.md`, semana 3).
+- **suscripcion_push:** dirección de notificaciones del navegador (`endpoint`, `p256dh`, `auth`) y municipio, **sin cuenta de usuario ni datos personales**. Qué municipios sigue cada quien se guarda en su teléfono (localStorage).
 - **Municipio / Localidad:** catálogo con coordenadas (carga inicial desde INEGI).
 
-Reglas de lectura: cualquiera puede leer todos los avisos sin iniciar sesión, también los `pendiente_revision` (decisión del 17 dic: esperar la revisión de un admin se come días de un plazo de cinco); no hay revisión humana (decisión del 20 dic): los avisos se publican tal como los extrae la IA, y la ficha solo advierte cuando la `confianza` es `baja`. La tabla `administrador` y sus reglas siguen en la base, sin pantalla. Solo el dueño lee y edita su suscripción.
+Reglas de lectura: cualquiera puede leer todos los avisos sin iniciar sesión, también los `pendiente_revision` (decisión del 17 dic: esperar la revisión de un admin se come días de un plazo de cinco); no hay revisión humana (decisión del 20 dic): los avisos se publican tal como los extrae la IA, y la ficha solo advierte cuando la `confianza` es `baja`. La tabla `administrador` y sus reglas siguen en la base, sin pantalla. Las suscripciones: el público solo puede darlas de alta (insert); nadie las lee desde la app; la ingesta las lee y borra las muertas (404/410).
 
 ---
 
@@ -155,7 +155,7 @@ Criterio de éxito: municipio, expediente y fecha correctos en ambos avisos.
 | 0      | 16–20 dic      | Herramientas, repo, despliegue inicial, prueba de datos                                     |
 | 1      | 21–27 dic      | Ingesta automática diaria a Amplify Data                                                    |
 | 2      | 28 dic – 3 ene | Mapa, fichas, botón "Compartir por WhatsApp"                                                |
-| 3      | 4–10 ene       | Alertas sin cuenta (canal por decidir), pruebas con usuarios                                |
+| 3      | 4–10 ene       | Alertas sin cuenta (notificaciones del navegador), pruebas con usuarios                     |
 | 4      | 11–14 ene      | Congelar funciones, README, video, artículo, entrega                                        |
 
 El plan completo y actualizado está en `docs/PLAN.md`.

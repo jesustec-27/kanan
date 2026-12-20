@@ -614,8 +614,8 @@ function Avisarme({ filtro }: { filtro: string }) {
       ) : (
         <>
           <p className="tenue">
-            Te llega una notificación a este teléfono cuando entra a consulta un
-            proyecto en tu municipio. Sin cuenta y sin dar tus datos.
+            Te llega una notificación cuando entra a consulta un proyecto en tu
+            municipio. Sin cuenta y sin dar tus datos.
           </p>
           <div className="avisarme-fila">
             <label>

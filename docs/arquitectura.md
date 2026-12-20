@@ -24,10 +24,10 @@ Cada mañana (7:00 en Mérida = 13:00 UTC), automático:
          │
          ├──────────────────────────────┐
          ▼                              ▼
-  App web (React + Vite)        Función de alertas
+  App web (React + Vite)        Notificaciones (en la ingesta)
   mapa, fichas, cuenta              │
   regresiva                         ▼
-         │                   SES (correo)
+         │                   Web Push (navegador)
          ▼                          │
       Persona  ◄────────────────────┘
          │
