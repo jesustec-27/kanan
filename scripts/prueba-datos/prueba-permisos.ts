@@ -81,17 +81,19 @@ const PRUEBA_PUSH = {
   auth: 'A'.repeat(22),
   municipio: 'Prueba',
 };
-for (const vez of ['da de alta', 'repite']) {
-  const r = await backend.from('suscripcion_push').upsert([PRUEBA_PUSH], {
-    onConflict: 'endpoint,municipio',
-    ignoreDuplicates: true,
-  });
-  revisa(
-    `un visitante sin sesión ${vez} su suscripción`,
-    !r.error,
-    JSON.stringify(r.error),
-  );
-}
+const primera = await backend.from('suscripcion_push').insert(PRUEBA_PUSH);
+revisa(
+  'un visitante sin sesión da de alta su suscripción',
+  !primera.error || primera.status === 409,
+  JSON.stringify(primera.error),
+);
+// Repetirla no crea otra fila: la app toma el 409 como «ya estaba».
+const repetida = await backend.from('suscripcion_push').insert(PRUEBA_PUSH);
+revisa(
+  'repetir la misma suscripción responde 409',
+  repetida.status === 409,
+  `respondió ${repetida.status}`,
+);
 
 // 6. Visitante sin sesión: NO lee las suscripciones.
 const subs = await backend.from('suscripcion_push').select('endpoint');

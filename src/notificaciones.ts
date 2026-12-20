@@ -71,16 +71,14 @@ async function alta(sub: PushSubscription, municipios: string[]) {
   const { endpoint, keys } = sub.toJSON();
   if (!endpoint || !keys?.p256dh || !keys.auth)
     throw new Error('El navegador no dio una suscripción completa');
-  const { error } = await backend.from('suscripcion_push').upsert(
-    municipios.map((municipio) => ({
-      endpoint,
-      p256dh: keys.p256dh,
-      auth: keys.auth,
-      municipio,
-    })),
-    { onConflict: 'endpoint,municipio', ignoreDuplicates: true },
-  );
-  if (error) throw new Error(error.message);
+  // Un insert por municipio: el público no puede hacer «insert o ignora»
+  // (ON CONFLICT pide leer la tabla). 409 = esa fila ya estaba.
+  for (const municipio of municipios) {
+    const { error, status } = await backend
+      .from('suscripcion_push')
+      .insert({ endpoint, p256dh: keys.p256dh, auth: keys.auth, municipio });
+    if (error && status !== 409) throw new Error(error.message);
+  }
 }
 
 export class Bloqueado extends Error {}
