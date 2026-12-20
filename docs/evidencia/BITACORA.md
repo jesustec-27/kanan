@@ -192,3 +192,12 @@ la gaceta 63-2026 aún no sale, alertas en 8 terrenos (2 con alertas). 26 s.
 `kanan-ingesta-fallo` (errores de la Lambda ≥ 1 en 5 minutos, incluido pasarse del
 tiempo). También avisa cuando vuelve a estar bien. El correo entra como parámetro
 (`CORREO_ALERTAS`) y no se guarda en el repo.
+
+## 2026-12-20 · Generador de observaciones; WhatsApp Business descartado
+
+Ficha de avisos estatales: "Escribe tus observaciones" arma el escrito para la SDS con lo
+que la persona escribe y las preguntas para la MIA que marca (`src/observaciones.ts`).
+Se consultó el skill `aws-amplify` (Gen 3, integración de Bedrock): una app Vite sin
+código de servidor tendría que exponer un servicio público para llamar a Bedrock, así que
+el generador reusa las preguntas que Bedrock ya redacta en la ingesta. Las alertas van
+solo por correo; se quitó WhatsApp Business del plan.

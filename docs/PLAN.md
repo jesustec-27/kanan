@@ -67,7 +67,7 @@ Diario Oficial (PDF) → Función diaria (Lambda) → Textract → Bedrock → A
                   App web (mapa, fichas)                       Función de alertas
                          │                                               │
                          ▼                                               ▼
-                      Persona  ◄───────────────────────────  Alerta (correo o WhatsApp)
+                      Persona  ◄───────────────────────────  Alerta por correo
                          │
                          ▼
              Compartir por WhatsApp → grupos locales (colonia, ejido)
@@ -94,7 +94,7 @@ Meta: saber si la idea es viable antes de invertir tres semanas.
 - [x] Decisión: si 3 de 3 avisos salen con municipio, expediente y fecha correctos, se sigue. Si no, ver plan B. **Se sigue:** 2 de 2 avisos correctos (municipio, expediente y fechas). Falta ampliar a las otras 7 ediciones.
 - [x] Crear el repo en GitHub y el proyecto Amplify Gen 2 (React + Vite) con el asistente; primer despliegue a la URL pública. **Hecho:** <https://github.com/jesustec-27/kanan> y <https://main.d1u13qwtnbl9gt.amplifyapp.com>.
 - [ ] Vigilar el Diario Oficial hasta fin de diciembre: en cuanto la Secretaría de Administración y Finanzas publique el **calendario de días inhábiles 2027**, agregarlo a `compartido/dias-inhabiles.ts` con su edición y página. Hasta entonces, los plazos de 2027 salen marcados como aproximados.
-- [ ] Empezar el trámite de WhatsApp Business en Meta (tarda días). **Único pendiente de la semana 0.** Se hace desde la consola de AWS: End User Messaging → Social messaging → Add WhatsApp business account.
+- [ ] ~~Empezar el trámite de WhatsApp Business en Meta.~~ **Descartado el 20 dic:** demasiado trámite para el plazo. Las alertas van solo por correo; el botón "Compartir por WhatsApp" (`wa.me`) se queda.
 
 ### Semana 1 · 21–27 dic · Ingesta automática
 
@@ -129,8 +129,8 @@ Meta: que una persona entre y entienda en 10 segundos qué está en consulta cer
 Meta: cerrar el ciclo completo, del aviso publicado a la notificación.
 
 - [x] **Decisión del 18 dic: sin login para el público.** Cualquiera entra y lee todo desde su celular, sin cuenta ni contraseña. Amplify Auth se queda solo porque da el acceso de invitado (`allow.guest()`) y el grupo `admin`; no hay pantalla de login.
-- [ ] Alertas sin cuenta: **canal por decidir** (correo con confirmación por liga y baja en un clic, notificaciones del navegador, WhatsApp u otro). Mientras tanto, el botón "Compartir por WhatsApp" cubre la difusión.
-- [ ] Generador de observaciones: Bedrock ayuda a redactar un escrito a partir de lo que la persona quiere señalar.
+- [ ] Alertas sin cuenta **por correo** (decisión del 20 dic): confirmación por liga y baja en un clic, con Amazon SES.
+- [x] Generador de observaciones. **Hecho el 20 dic, sin llamar a Bedrock desde la app:** la persona escribe con sus palabras y marca las preguntas para la MIA que Bedrock ya redactó en la ingesta; la ficha arma el escrito para la SDS y lo copia (`src/observaciones.ts`). Así no hay un servicio público que cualquiera pueda usar para gastar Bedrock.
 - [ ] Contador público de impacto: avisos detectados, personas suscritas, alertas enviadas.
 - [ ] Pruebas con 3–5 personas reales (vecinos, alguien de un colectivo); anotar qué no entienden y corregir.
 - [ ] Manejo de errores: PDF que no existe, OCR vacío, respuesta inválida de Bedrock.
@@ -157,7 +157,6 @@ Ninguna IA puede crear tus cuentas, aceptar términos ni hablar con los usuarios
 - [x] Cuenta de AWS con tarjeta; MFA en el usuario raíz y trabajo con un usuario de IAM Identity Center (`jesus`, rol `Admin`, sesión de 12 horas; se renueva con `aws sso login`).
 - [x] Alerta de presupuesto de 10 USD. Bedrock y Textract no son gratis, aunque a esta escala cuestan centavos.
 - [x] Perfil en builder.aws.com con la etiqueta del concurso.
-- [ ] Cuenta de Meta Business y número para WhatsApp Business (opcional, pero empiézalo ya).
 - [ ] En Amazon SES: verificar el correo remitente y pedir salir del modo sandbox. Mientras esté en sandbox, solo envía a direcciones verificadas.
 
 **Instalación**
@@ -186,7 +185,6 @@ El riesgo más grande es la lectura automática de los avisos; por eso se prueba
 | México no es elegible                                              | No aparece en Rules                    | Buscar otro concurso con la misma app; el trabajo no se pierde                                   |
 | El OCR o Bedrock leen mal los avisos                               | Menos de 3 de 3 correctos en la prueba | Revisión humana: la IA propone, un administrador confirma con un clic antes de publicar          |
 | Cambia la URL del Diario Oficial o falta una edición               | La función no encuentra el PDF         | Reintentar con `_1` a `_5`, registrar el error y permitir carga manual                           |
-| Meta no aprueba WhatsApp a tiempo                                  | Sin aprobación al 6 ene                | Correo + botón de compartir; WhatsApp se cuenta en el video como siguiente paso                  |
 | SES sigue en sandbox                                               | No llegan correos a direcciones nuevas | Pedir salida desde la semana 0; para la demo, verificar los correos de los evaluadores de prueba |
 | Costos fuera del plan gratuito                                     | Alerta de presupuesto                  | Bajar la frecuencia, usar un modelo pequeño y procesar solo páginas de la SDS                    |
 | La IA inventa un dato                                              | Campo sin respaldo en el texto         | Mostrar siempre la liga a la página original y marcar "verificar"                                |
@@ -211,7 +209,7 @@ Los tres entregables cuentan la misma historia: un plazo de cinco días que nadi
 
 1. 0:00–0:25 · El problema: el aviso en el Diario Oficial, cinco días hábiles, consulta solo en persona.
 2. 0:25–0:45 · La persona: un vecino o colectivo que se entera cuando ya pasó el plazo.
-3. 0:45–2:05 · Demo: mapa, ficha con cuenta regresiva, desmonte y denuncia, compartir por WhatsApp (y la alerta, según el canal que se elija).
+3. 0:45–2:05 · Demo: mapa, ficha con cuenta regresiva, desmonte y denuncia, compartir por WhatsApp y la alerta por correo.
 4. 2:05–2:35 · Cómo funciona por dentro: Textract, Bedrock y Amplify, y el agente con el skill.
 5. 2:35–2:55 · Impacto medido y siguiente paso.
 

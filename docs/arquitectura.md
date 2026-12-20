@@ -27,7 +27,7 @@ Cada mañana (7:00 en Mérida = 13:00 UTC), automático:
   App web (React + Vite)        Función de alertas
   mapa, fichas, cuenta              │
   regresiva                         ▼
-         │                   SES (correo) / WhatsApp
+         │                   SES (correo)
          ▼                          │
       Persona  ◄────────────────────┘
          │

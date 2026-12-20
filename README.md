@@ -121,8 +121,8 @@ Amazon Location Service · `us-east-1`.
 - **Los PDFs no se guardan en S3.** Textract los procesa en memoria y la liga al
   documento original del Diario Oficial es pública y permanente. Si el Estado
   empieza a borrar ediciones, habría que archivarlas en Amplify Storage.
-- La alerta por WhatsApp depende de la aprobación de Meta. El botón "Compartir por
-  WhatsApp" (`wa.me`) funciona sin trámite y no tiene costo.
+- Las alertas son solo por correo. El botón "Compartir por WhatsApp" (`wa.me`) funciona
+  sin trámite y no tiene costo.
 - Fuente secundaria pendiente: la Gaceta Ecológica de Semarnat, para proyectos
   federales.
 - Kanan solo publica lo que ya es público en el Diario Oficial del Estado.
