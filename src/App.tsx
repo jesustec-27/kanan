@@ -333,6 +333,7 @@ export default function App() {
           pedir una consulta pública. Aquí ves cuáles son, cuánto tiempo queda y
           qué monte hay en juego.
         </p>
+        <Avisarme filtro={municipio} />
       </header>
 
       <div className="lienzo">
@@ -505,8 +506,6 @@ export default function App() {
               )}
             </section>
 
-            <Avisarme filtro={municipio} />
-
             {cerrados.length > 0 && (
               <section aria-labelledby="t-cerrados">
                 <h2 id="t-cerrados">
@@ -603,66 +602,73 @@ function Avisarme({ filtro }: { filtro: string }) {
   const [elegido, setElegido] = useState('');
   const m = elegido || (filtro ? delCatalogo(filtro) : '');
   if (s === 'no') return null;
+  const resumen = !lista.length
+    ? 'Avisarme de proyectos nuevos'
+    : lista.length === 1
+      ? `Recibes avisos de ${lista[0]}`
+      : `Recibes avisos de ${lista[0]} y ${lista.length - 1} más`;
   return (
-    <section className="avisarme" aria-labelledby="t-avisarme">
-      <h2 id="t-avisarme">
+    <details className="avisarme">
+      <summary className="boton boton-secundario">
         <Campana />
-        Avisarme de proyectos nuevos
-      </h2>
-      {s === 'instalar-ios' ? (
-        <p>{AVISO_IOS}</p>
-      ) : (
-        <>
-          <p className="tenue">
-            Te llega una notificación cuando entra a consulta un proyecto en tu
-            municipio. Sin cuenta y sin dar tus datos.
-          </p>
-          <div className="avisarme-fila">
-            <label>
-              <span className="oculto">Municipio para recibir avisos</span>
-              <select value={m} onChange={(e) => setElegido(e.target.value)}>
-                <option value="">Elige tu municipio</option>
-                {MUNICIPIOS.map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="boton"
-              disabled={!m || trabajando || lista.includes(m)}
-              onClick={() => corre(() => seguir(m))}
-            >
-              {lista.includes(m) ? 'Ya recibes avisos' : 'Avisarme'}
-            </button>
-          </div>
-          {lista.length > 0 && (
-            <ul className="seguidos">
-              {lista.map((x) => (
-                <li key={x}>
-                  <span>
-                    Recibes avisos de <strong>{x}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    className="boton-texto"
-                    disabled={trabajando}
-                    onClick={() => corre(() => dejar(x))}
-                  >
-                    Dejar de recibir
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {error && (
-            <p className="avisarme-error" role="alert">
-              {error}
+        {resumen}
+      </summary>
+      <div className="avisarme-panel">
+        {s === 'instalar-ios' ? (
+          <p>{AVISO_IOS}</p>
+        ) : (
+          <>
+            <p className="tenue">
+              Te llega una notificación cuando entra a consulta un proyecto en
+              tu municipio. Sin cuenta y sin dar tus datos.
             </p>
-          )}
-        </>
-      )}
-    </section>
+            <div className="avisarme-fila">
+              <label>
+                <span className="oculto">Municipio para recibir avisos</span>
+                <select value={m} onChange={(e) => setElegido(e.target.value)}>
+                  <option value="">Elige tu municipio</option>
+                  {MUNICIPIOS.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="boton"
+                disabled={!m || trabajando || lista.includes(m)}
+                onClick={() => corre(() => seguir(m))}
+              >
+                {lista.includes(m) ? 'Ya recibes avisos' : 'Avisarme'}
+              </button>
+            </div>
+            {lista.length > 0 && (
+              <ul className="seguidos">
+                {lista.map((x) => (
+                  <li key={x}>
+                    <span>
+                      Recibes avisos de <strong>{x}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      className="boton-texto"
+                      disabled={trabajando}
+                      onClick={() => corre(() => dejar(x))}
+                    >
+                      Dejar de recibir
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {error && (
+              <p className="avisarme-error" role="alert">
+                {error}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </details>
   );
 }
 

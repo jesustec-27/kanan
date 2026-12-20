@@ -1287,18 +1287,33 @@ input[type='search']:hover {
   border-radius: 0.6rem;
 }
 
-/* Avisarme: notificaciones del navegador por municipio */
+/* Avisarme: notificaciones del navegador por municipio. En el encabezado,
+   lo primero que se ve: un botón que se despliega en el mismo lugar. */
 .avisarme {
-  margin: 1.75rem 0 0;
+  margin-top: 1rem;
+}
+
+.avisarme > summary {
+  display: inline-flex;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  list-style: none;
+}
+
+.avisarme > summary::-webkit-details-marker {
+  display: none;
+}
+
+.avisarme[open] > summary {
+  border-color: var(--tinta);
+}
+
+.avisarme-panel {
+  margin-top: 0.6rem;
   padding: 1.1rem 1.2rem;
   background: var(--papel);
   border-radius: var(--radio);
-}
-
-.lista .avisarme h2 {
-  margin: 0 0 0.35rem;
-  font-size: 1.125rem;
-  font-weight: 700;
 }
 
 .avisarme p {
