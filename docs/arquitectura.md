@@ -282,3 +282,25 @@ Revisión con el skill `impeccable` (26/40) y correcciones:
 - Sin borde lateral de color en la lista: el color de urgencia va en el número,
   que ahora dice "días". En avisos cerrados, el botón principal es el aviso
   original.
+
+## El traductor del navegador (2026-12-20)
+
+Para que el jurado pueda usar la app con el traductor de Chrome. Con un
+simulador del traductor (cambia cada texto por `<font>`, como Chrome) se
+recorrió la app con y sin traducir y se compararon los textos:
+
+- **Se caía**: abrir un proyecto cercano desde una ficha dejaba la pantalla en
+  blanco (`NotFoundError: removeChild`, facebook/react#11538).
+- **Textos congelados**: contadores y textos que cambian se quedaban viejos,
+  porque React actualiza el texto original, que el traductor ya sacó.
+- **El filtro y «Avisarme» usaban el nombre traducido**: los `<option>` no
+  tenían `value`, así que "Progreso" se volvía "Progress" y la suscripción no
+  habría coincidido nunca con los avisos.
+
+Arreglo: `src/traductor.ts` (cargado antes que React) anota qué `<font>`
+sustituyó a cada texto; si React cambia, quita o inserta junto a un texto
+sustituido, usa o devuelve el original. Los municipios llevan `value` y
+`translate="no"`, igual que el nombre de la app y los escritos (se entregan en
+español). `font { display: contents }` evita que el texto traducido se parta
+en cajas dentro de los botones. Después del arreglo, el recorrido da cero
+diferencias con las dos formas en que el traductor reemplaza los textos.

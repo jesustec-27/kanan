@@ -68,6 +68,12 @@
   box-sizing: border-box;
 }
 
+/* El traductor del navegador envuelve cada texto en <font>: sin esto, en un
+   botón flex cada pedazo traducido se vuelve una caja aparte. */
+font {
+  display: contents;
+}
+
 body {
   margin: 0;
   background: var(--fondo);

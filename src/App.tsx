@@ -325,7 +325,9 @@ export default function App() {
   return (
     <div className="app">
       <header className="encabezado">
-        <p className="marca">Kanan Lu'um</p>
+        <p className="marca" translate="no">
+          Kanan Lu'um
+        </p>
         <h1>Proyectos en consulta pública ambiental en Yucatán</h1>
         <p className="entrada">
           Cuando el Estado publica un proyecto, hay 5 días hábiles para
@@ -478,7 +480,9 @@ export default function App() {
                 >
                   <option value="">Todo Yucatán ({avisos.length})</option>
                   {municipios.map((m) => (
-                    <option key={m}>{m}</option>
+                    <option key={m} value={m} translate="no">
+                      {m}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -527,7 +531,8 @@ export default function App() {
       <footer className="pie">
         Kanan Lu'um lee el Diario Oficial del Gobierno del Estado de Yucatán
         cada mañana y extrae los avisos de la Secretaría de Desarrollo
-        Sustentable. <em>Kanan Lu'um</em> significa «cuidar la tierra» en maya.
+        Sustentable. <em translate="no">Kanan Lu'um</em> significa «cuidar la
+        tierra» en maya.
       </footer>
 
       <Ficha
@@ -628,7 +633,9 @@ function Avisarme({ filtro }: { filtro: string }) {
                 <select value={m} onChange={(e) => setElegido(e.target.value)}>
                   <option value="">Elige tu municipio</option>
                   {MUNICIPIOS.map((x) => (
-                    <option key={x}>{x}</option>
+                    <option key={x} value={x} translate="no">
+                      {x}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -1587,7 +1594,7 @@ function Escrito({ aviso: a }: { aviso: AvisoBD }) {
       </button>
       <details className="denuncia-texto">
         <summary>Ver el escrito</summary>
-        <pre>{texto}</pre>
+        <pre translate="no">{texto}</pre>
       </details>
     </div>
   );
@@ -1641,7 +1648,7 @@ function Denuncia({ aviso: a, medido }: { aviso: AvisoBD; medido: boolean }) {
       </button>
       <details className="denuncia-texto">
         <summary>Ver el texto</summary>
-        <pre>{texto}</pre>
+        <pre translate="no">{texto}</pre>
       </details>
     </div>
   );

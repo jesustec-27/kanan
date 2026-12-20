@@ -229,3 +229,10 @@ confianza y privacidad, reglas de acceso, manejo de errores, metodología, cómo
 construyó (skill `aws-amplify` y evidencia), cómo correrlo, pruebas, fuentes de datos,
 costo y límites. Capturas tomadas del sitio de producción (`docs/capturas/`). No tocó
 Amplify; no se usó el skill.
+
+## 2026-12-20 · La app aguanta el traductor del navegador
+
+Para jueces que no hablan español: arreglos para que el traductor de Chrome no
+tumbe la app ni congele textos, y para que el filtro y las notificaciones usen
+el nombre real del municipio. Detalle en `docs/arquitectura.md`. No tocó
+Amplify; no se usó el skill.

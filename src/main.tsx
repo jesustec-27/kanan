@@ -1,3 +1,5 @@
+// Antes que React: parchea el DOM para el traductor del navegador.
+import './traductor';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 // La fuente se sirve desde el mismo dominio: sin pedirle nada a Google y sin
