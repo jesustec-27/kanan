@@ -812,6 +812,12 @@ function Ficha({
             )}
           </section>
 
+          {/* Solo mientras la consulta sigue abierta; se apaga sola al
+              vencer el plazo, que se calcula con la fecha de hoy. */}
+          {a.urgencia !== 'cerrado' && (
+            <Participa aviso={a} medido={Boolean(t)} />
+          )}
+
           <Gravedad aviso={a} medicion={t} />
 
           <div className="widgets-2">
@@ -847,24 +853,6 @@ function Ficha({
           <Desmonte aviso={a} />
           <CenotesCerca aviso={a} />
           {t && <Cobertura medicion={t} />}
-          {/* Solo mientras la consulta sigue abierta; se apaga sola al
-              vencer el plazo, que se calcula con la fecha de hoy. */}
-          {a.urgencia !== 'cerrado' && (
-            <Denuncia aviso={a} medido={Boolean(t)} />
-          )}
-          {a.urgencia !== 'cerrado' &&
-            (federal(a) ? (
-              <>
-                <PedirConsulta aviso={a} />
-                <Observaciones aviso={a} />
-              </>
-            ) : (
-              <>
-                <ComoOpinar aviso={a} />
-                <Observaciones aviso={a} />
-              </>
-            ))}
-          <Preguntas aviso={a} />
           <Cercanos aviso={a} avisos={avisos} onAbrir={onAbrir} />
 
           <details className="widget datos-aviso">
@@ -1015,30 +1003,14 @@ function Gravedad({
         ))}
       </span>
       {imp && <p className="explicacion">{imp.explicacion}</p>}
-      <ul className="razones">
-        {n.razones.map((r) => (
-          <li key={r}>{r}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** Preguntas para llevar a la consulta, redactadas por la IA para este aviso. */
-function Preguntas({ aviso: a }: { aviso: AvisoBD }) {
-  const imp = leeJson<Impacto>(a.impacto);
-  if (!imp?.preguntas?.length) return null;
-  return (
-    <section className="widget" aria-labelledby="w-preguntas">
-      <h3 id="w-preguntas">Qué preguntar al revisar la MIA</h3>
-      <ul className="preguntas">
-        {imp.preguntas.map((p) => (
-          <li key={p.pregunta}>
-            {p.pregunta}
-            <span className="tenue">Búscalo en: {p.dondeBuscar}</span>
-          </li>
-        ))}
-      </ul>
+      <details>
+        <summary>Por qué este nivel</summary>
+        <ul className="razones">
+          {n.razones.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      </details>
     </section>
   );
 }
@@ -1292,14 +1264,164 @@ function Desmonte({ aviso: a }: { aviso: AvisoBD }) {
 }
 
 /**
+ * Lo que la persona puede hacer mientras la consulta sigue abierta, en un solo
+ * bloque: qué entregar, dónde y hasta cuándo; el escrito ya armado y, si ya hay
+ * obra, la denuncia. El botón principal lleva el color del plazo.
+ */
+function Participa({ aviso: a, medido }: { aviso: Aviso; medido: boolean }) {
+  const al = leeJson<Alertas>(a.alertas);
+  return (
+    <section
+      className="widget participa"
+      data-urgencia={a.urgencia}
+      aria-labelledby="w-participa"
+    >
+      <h3 id="w-participa">
+        {federal(a) ? 'Pide la consulta pública' : 'Opina sobre el proyecto'}
+      </h3>
+      {federal(a) ? (
+        <p>
+          Solo hay consulta si alguien la pide. Entrega tu solicitud por escrito
+          en la Oficina de Semarnat en Mérida antes del{' '}
+          <strong>{fechaLarga(a.fechaLimite)}</strong>.
+        </p>
+      ) : (
+        <p>
+          Revisa la MIA del expediente <strong>{a.expediente}</strong> en la
+          Secretaría de Desarrollo Sustentable ({SDS.direccion}; horario al{' '}
+          <a href={`tel:+52${SDS.telefono.replace(/\s/g, '')}`}>
+            {SDS.telefono}
+          </a>
+          ) y entrega tus observaciones por escrito antes del{' '}
+          <strong>{fechaLarga(a.fechaLimite)}</strong>.
+        </p>
+      )}
+      <details className="participa-panel">
+        <summary className="boton boton-plazo">
+          {federal(a) ? 'Escribir mi solicitud' : 'Escribir mis observaciones'}
+        </summary>
+        <Escrito aviso={a} />
+      </details>
+      <details
+        className="participa-panel"
+        open={Boolean(al?.antes || al?.despues)}
+      >
+        <summary className="boton boton-secundario">
+          ¿Ya están desmontando? Denunciar
+        </summary>
+        <Denuncia aviso={a} medido={medido} />
+      </details>
+    </section>
+  );
+}
+
+/** Copia un texto y recuerda si salió bien, para el rótulo del botón. */
+function useCopiar(texto: string) {
+  const [copiado, setCopiado] = useState<string | null>(null);
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado(texto);
+    } catch {
+      setCopiado(null);
+    }
+  };
+  return [copiado === texto, copiar] as const;
+}
+
+/**
+ * Escrito para entregar: a la SDS (observaciones) o, en los federales, a
+ * Semarnat (solicitud de consulta). Las preguntas de la IA que la persona
+ * marque más lo que escriba con sus palabras.
+ */
+function Escrito({ aviso: a }: { aviso: AvisoBD }) {
+  const preguntas = leeJson<Impacto>(a.impacto)?.preguntas ?? [];
+  const [marcadas, setMarcadas] = useState<string[]>([]);
+  const [propias, setPropias] = useState('');
+  const [firma, setFirma] = useState('');
+  const texto = textoObservaciones({
+    expediente: a.expediente,
+    nombre: a.nombreProyecto ?? capital(a.tipoProyecto ?? 'proyecto'),
+    municipio: a.municipio,
+    localidad: a.localidad,
+    fechaPublicacion: a.fechaPublicacion,
+    fuente: federal(a) ? 'gaceta_semarnat' : 'diario_oficial',
+    pdfUrl: a.pdfUrl,
+    pagina: a.pagina,
+    preguntas: preguntas
+      .map((p) => p.pregunta)
+      .filter((p) => marcadas.includes(p)),
+    propias,
+    firma,
+  });
+  const [copiado, copiar] = useCopiar(texto);
+  return (
+    <div className="panel">
+      <p className="tenue">
+        Kanan Lu'um arma el escrito; tú lo imprimes, lo firmas y lo entregas.
+      </p>
+      <label className="campo">
+        Lo que te preocupa, con tus palabras
+        <textarea
+          rows={4}
+          value={propias}
+          onChange={(e) => setPropias(e.target.value)}
+          placeholder="Por ejemplo: el terreno está junto al pozo de agua del pueblo."
+        />
+      </label>
+      {preguntas.length > 0 && (
+        <fieldset className="campo">
+          <legend>Preguntas para la MIA (opcional)</legend>
+          {preguntas.map((p) => (
+            <label key={p.pregunta} className="reserva">
+              <input
+                type="checkbox"
+                checked={marcadas.includes(p.pregunta)}
+                onChange={(e) =>
+                  setMarcadas((m) =>
+                    e.target.checked
+                      ? [...m, p.pregunta]
+                      : m.filter((x) => x !== p.pregunta),
+                  )
+                }
+              />
+              <span>
+                {p.pregunta}
+                {!federal(a) && (
+                  <span className="tenue">Búscalo en: {p.dondeBuscar}</span>
+                )}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <label className="campo">
+        Tu nombre
+        <input
+          type="text"
+          autoComplete="name"
+          value={firma}
+          onChange={(e) => setFirma(e.target.value)}
+        />
+      </label>
+      <button type="button" className="boton" onClick={copiar}>
+        {copiado ? 'Escrito copiado' : 'Copiar el escrito'}
+      </button>
+      <details className="denuncia-texto">
+        <summary>Ver el escrito</summary>
+        <pre>{texto}</pre>
+      </details>
+    </div>
+  );
+}
+
+/**
  * La denuncia popular ante Profepa, ya escrita con los datos del aviso. Es
- * para cuando ya hay obra o desmonte; para opinar sobre el proyecto está
- * «Cómo opinar». Kanan Lu'um no la envía.
+ * para cuando ya hay obra o desmonte. Kanan Lu'um no la envía.
  */
 function Denuncia({ aviso: a, medido }: { aviso: AvisoBD; medido: boolean }) {
   const al = leeJson<Alertas>(a.alertas);
   const [reserva, setReserva] = useState(false);
-  const [copiado, setCopiado] = useState(false);
   const texto = textoDenuncia({
     expediente: a.expediente,
     nombre: a.nombreProyecto ?? capital(a.tipoProyecto ?? 'proyecto'),
@@ -1317,25 +1439,13 @@ function Denuncia({ aviso: a, medido }: { aviso: AvisoBD; medido: boolean }) {
     alertas: al,
     reserva,
   });
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(texto);
-      setCopiado(true);
-    } catch {
-      setCopiado(false);
-    }
-  };
+  const [copiado, copiar] = useCopiar(texto);
   return (
-    <details
-      className="widget denuncia"
-      open={Boolean(al?.antes || al?.despues)}
-    >
-      <summary>¿Ya están desmontando? Denúncialo</summary>
-      <p>
-        Si ves maquinaria, monte tumbado o construcción, puedes presentar una
-        denuncia popular ante Profepa. Aquí está ya escrita con los datos del
-        proyecto: agrega lo que viste, tu nombre, tu domicilio y fotos si
-        tienes. Kanan Lu'um no la envía; la mandas tú.
+    <div className="panel">
+      <p className="tenue">
+        Si ves maquinaria, monte tumbado o construcción, denúncialo ante
+        Profepa. El texto ya trae los datos del proyecto: agrega lo que viste,
+        tus datos y fotos si tienes.
       </p>
       <label className="reserva">
         <input
@@ -1355,163 +1465,7 @@ function Denuncia({ aviso: a, medido }: { aviso: AvisoBD; medido: boolean }) {
         <summary>Ver el texto</summary>
         <pre>{texto}</pre>
       </details>
-    </details>
-  );
-}
-
-/**
- * Escrito para entregar: a la SDS (observaciones) o, en los federales, a
- * Semarnat (solicitud de consulta). Las preguntas de la IA que la persona
- * marque más lo que escriba con sus palabras.
- */
-function Observaciones({ aviso: a }: { aviso: AvisoBD }) {
-  const preguntas = leeJson<Impacto>(a.impacto)?.preguntas ?? [];
-  const [marcadas, setMarcadas] = useState<string[]>([]);
-  const [propias, setPropias] = useState('');
-  const [firma, setFirma] = useState('');
-  const [copiado, setCopiado] = useState(false);
-  const texto = textoObservaciones({
-    expediente: a.expediente,
-    nombre: a.nombreProyecto ?? capital(a.tipoProyecto ?? 'proyecto'),
-    municipio: a.municipio,
-    localidad: a.localidad,
-    fechaPublicacion: a.fechaPublicacion,
-    fuente: federal(a) ? 'gaceta_semarnat' : 'diario_oficial',
-    pdfUrl: a.pdfUrl,
-    pagina: a.pagina,
-    preguntas: preguntas
-      .map((p) => p.pregunta)
-      .filter((p) => marcadas.includes(p)),
-    propias,
-    firma,
-  });
-  const marca = (p: string, si: boolean) => {
-    setCopiado(false);
-    setMarcadas((m) => (si ? [...m, p] : m.filter((x) => x !== p)));
-  };
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(texto);
-      setCopiado(true);
-    } catch {
-      setCopiado(false);
-    }
-  };
-  return (
-    <details className="widget denuncia">
-      <summary>
-        {federal(a)
-          ? 'Escribe tu solicitud de consulta'
-          : 'Escribe tus observaciones'}
-      </summary>
-      <p>
-        Arma aquí el escrito para entregar en{' '}
-        {federal(a) ? 'Semarnat' : 'la Secretaría'}. Copia el texto, imprímelo,
-        fírmalo y llévalo antes de que se venza el plazo. Kanan Lu'um no lo
-        envía.
-      </p>
-      <label className="campo">
-        Lo que te preocupa, con tus palabras
-        <textarea
-          rows={4}
-          value={propias}
-          onChange={(e) => {
-            setCopiado(false);
-            setPropias(e.target.value);
-          }}
-          placeholder="Por ejemplo: el terreno está junto al pozo de agua del pueblo."
-        />
-      </label>
-      {preguntas.length > 0 && (
-        <fieldset className="campo">
-          <legend>Agrega preguntas para la MIA</legend>
-          {preguntas.map((p) => (
-            <label key={p.pregunta} className="reserva">
-              <input
-                type="checkbox"
-                checked={marcadas.includes(p.pregunta)}
-                onChange={(e) => marca(p.pregunta, e.target.checked)}
-              />
-              {p.pregunta}
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <label className="campo">
-        Tu nombre
-        <input
-          type="text"
-          autoComplete="name"
-          value={firma}
-          onChange={(e) => {
-            setCopiado(false);
-            setFirma(e.target.value);
-          }}
-        />
-      </label>
-      <button type="button" className="boton" onClick={copiar}>
-        {copiado ? 'Texto copiado' : 'Copiar el escrito'}
-      </button>
-      <details className="denuncia-texto">
-        <summary>Ver el escrito</summary>
-        <pre>{texto}</pre>
-      </details>
-    </details>
-  );
-}
-
-function ComoOpinar({ aviso: a }: { aviso: Aviso }) {
-  return (
-    <section className="widget" aria-labelledby="w-opinar">
-      <h3 id="w-opinar">Cómo opinar</h3>
-      <ol className="pasos">
-        <li>
-          Ve a la Secretaría de Desarrollo Sustentable: {SDS.direccion}.
-          Confirma el horario al{' '}
-          <a href={`tel:+52${SDS.telefono.replace(/\s/g, '')}`}>
-            {SDS.telefono}
-          </a>
-          .
-        </li>
-        <li>
-          Pide la Manifestación de Impacto Ambiental del expediente{' '}
-          <strong>{a.expediente}</strong>: el estudio que explica qué daños
-          podría causar el proyecto y cómo piensa reducirlos.
-        </li>
-        <li>
-          Entrega por escrito tus observaciones o las medidas que propones para
-          prevenir o reducir los daños.
-        </li>
-      </ol>
-    </section>
-  );
-}
-
-/**
- * Proyectos federales: no hay consulta si nadie la pide. Cualquier persona de
- * la comunidad puede pedirla por escrito dentro de 10 días desde la gaceta
- * (Reglamento de la LGEEPA en materia de impacto ambiental, art. 40).
- */
-function PedirConsulta({ aviso: a }: { aviso: Aviso }) {
-  return (
-    <section className="widget" aria-labelledby="w-pedir">
-      <h3 id="w-pedir">Cómo pedir la consulta pública</h3>
-      <p>
-        En los proyectos federales la consulta pública no es automática: solo se
-        hace si alguien de la comunidad la pide.
-      </p>
-      <ol className="pasos">
-        <li>
-          Escribe una solicitud dirigida a la Semarnat con el proyecto y su
-          clave, <strong>{a.expediente}</strong>, y por qué pides la consulta.
-        </li>
-        <li>Pon tu nombre y tu domicilio: la ley los pide.</li>
-        <li>
-          Entrégala en la Oficina de Representación de Semarnat en Yucatán, en
-          Mérida, antes del {fechaLarga(a.fechaLimite)}.
-        </li>
-      </ol>
-    </section>
+    </div>
   );
 }
 

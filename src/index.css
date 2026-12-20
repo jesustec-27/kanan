@@ -914,27 +914,13 @@ input[type='search']:hover {
   line-height: 1.45;
 }
 
-.razones,
-.preguntas {
+.razones {
   display: grid;
   gap: 0.5rem;
   margin: 0;
   padding-left: 1.2rem;
-}
-
-.razones {
   color: var(--tenue);
   font-size: 0.9375rem;
-}
-
-.preguntas li {
-  line-height: 1.4;
-}
-
-.preguntas .tenue {
-  display: block;
-  margin-top: 0.15rem;
-  font-size: 0.875rem;
 }
 
 .cenotes-n {
@@ -1161,13 +1147,76 @@ input[type='search']:hover {
   margin: 0.4rem 0 0;
 }
 
-.denuncia > summary {
-  font-weight: 700;
+/* Participa: lo que se puede hacer mientras la consulta sigue abierta. El
+   borde y el botón principal llevan el color del plazo. */
+.participa {
+  border: 2px solid var(--u);
 }
 
-.denuncia .boton {
-  width: 100%;
+.participa h3 {
+  color: var(--tinta);
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+.participa > p {
+  line-height: 1.45;
+}
+
+.participa a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+.participa > p strong,
+.participa > p a {
+  white-space: nowrap;
+}
+
+.widget .participa-panel {
+  margin-top: 0.9rem;
+  font-size: 1rem;
+}
+
+.participa-panel + .participa-panel {
   margin-top: 0.6rem;
+}
+
+.widget .participa-panel > summary {
+  min-height: 3.25rem;
+  justify-content: center;
+  list-style: none;
+}
+
+.participa-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.boton-plazo {
+  background: var(--u);
+}
+
+/* Abierto, el botón se aclara: la acción ahora es la del panel. */
+.widget .participa-panel[open] > summary {
+  color: var(--tinta);
+  background: var(--papel);
+  border-color: var(--linea);
+}
+
+.panel {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 0.8rem;
+}
+
+.panel .campo {
+  margin-top: 0.2rem;
+}
+
+.campo .reserva .tenue {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.875rem;
 }
 
 .reserva {
@@ -1216,9 +1265,13 @@ input[type='search']:hover {
   font: inherit;
   font-weight: 400;
   color: var(--tinta);
-  background: var(--fondo);
-  border: 1px solid var(--linea);
+  background: var(--papel);
+  border: 1px solid var(--piedra);
   border-radius: 0.6rem;
+}
+
+.campo textarea::placeholder {
+  color: var(--tenue);
 }
 
 .denuncia-texto pre {

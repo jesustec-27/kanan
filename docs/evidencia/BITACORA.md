@@ -201,3 +201,11 @@ Se consultó el skill `aws-amplify` (Gen 3, integración de Bedrock): una app Vi
 código de servidor tendría que exponer un servicio público para llamar a Bedrock, así que
 el generador reusa las preguntas que Bedrock ya redacta en la ingesta. Las alertas van
 solo por correo; se quitó WhatsApp Business del plan.
+
+## 2026-12-20 · Ficha: un solo bloque para participar
+
+"Cómo pedir la consulta pública", "Cómo opinar", "Qué preguntar al revisar la MIA" y la
+denuncia se juntaron en un bloque "Participa" justo después del plazo: una línea con qué
+entregar, dónde y hasta cuándo; botón principal con el color del plazo para el escrito y
+botón secundario para denunciar. Las razones del nivel de impacto quedan plegadas. Skill
+`impeccable` (no se usó `aws-amplify`: no tocó Amplify).
