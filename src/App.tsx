@@ -19,6 +19,7 @@ import {
 import { leeJson } from './leeJson';
 import type { Alertas } from '../compartido/desmonte';
 import { ligaCorreo, textoDenuncia } from './denuncia';
+import { textoObservaciones } from './observaciones';
 import type { Entorno, Terreno as Medicion } from '../compartido/terreno';
 import type { Cenotes } from '../compartido/cenotes';
 import { NIVELES, nivelDeImpacto, type Impacto } from '../compartido/impacto';
@@ -858,7 +859,10 @@ function Ficha({
             (federal(a) ? (
               <PedirConsulta aviso={a} />
             ) : (
-              <ComoOpinar aviso={a} />
+              <>
+                <ComoOpinar aviso={a} />
+                <Observaciones aviso={a} />
+              </>
             ))}
           <Preguntas aviso={a} />
           <Cercanos aviso={a} avisos={avisos} onAbrir={onAbrir} />
@@ -1349,6 +1353,100 @@ function Denuncia({ aviso: a, medido }: { aviso: AvisoBD; medido: boolean }) {
       </button>
       <details className="denuncia-texto">
         <summary>Ver el texto</summary>
+        <pre>{texto}</pre>
+      </details>
+    </details>
+  );
+}
+
+/**
+ * Escrito para entregar en la SDS: las preguntas de la IA que la persona
+ * marque más lo que escriba con sus palabras.
+ */
+function Observaciones({ aviso: a }: { aviso: AvisoBD }) {
+  const preguntas = leeJson<Impacto>(a.impacto)?.preguntas ?? [];
+  const [marcadas, setMarcadas] = useState<string[]>([]);
+  const [propias, setPropias] = useState('');
+  const [firma, setFirma] = useState('');
+  const [copiado, setCopiado] = useState(false);
+  const texto = textoObservaciones({
+    expediente: a.expediente,
+    nombre: a.nombreProyecto ?? capital(a.tipoProyecto ?? 'proyecto'),
+    municipio: a.municipio,
+    localidad: a.localidad,
+    fechaPublicacion: a.fechaPublicacion,
+    pdfUrl: a.pdfUrl,
+    pagina: a.pagina,
+    preguntas: preguntas
+      .map((p) => p.pregunta)
+      .filter((p) => marcadas.includes(p)),
+    propias,
+    firma,
+  });
+  const marca = (p: string, si: boolean) => {
+    setCopiado(false);
+    setMarcadas((m) => (si ? [...m, p] : m.filter((x) => x !== p)));
+  };
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado(true);
+    } catch {
+      setCopiado(false);
+    }
+  };
+  return (
+    <details className="widget denuncia">
+      <summary>Escribe tus observaciones</summary>
+      <p>
+        Arma aquí el escrito para entregar en la Secretaría. Copia el texto,
+        imprímelo, fírmalo y llévalo antes de que se venza el plazo. Kanan Lu'um
+        no lo envía.
+      </p>
+      <label className="campo">
+        Lo que te preocupa, con tus palabras
+        <textarea
+          rows={4}
+          value={propias}
+          onChange={(e) => {
+            setCopiado(false);
+            setPropias(e.target.value);
+          }}
+          placeholder="Por ejemplo: el terreno está junto al pozo de agua del pueblo."
+        />
+      </label>
+      {preguntas.length > 0 && (
+        <fieldset className="campo">
+          <legend>Agrega preguntas para la MIA</legend>
+          {preguntas.map((p) => (
+            <label key={p.pregunta} className="reserva">
+              <input
+                type="checkbox"
+                checked={marcadas.includes(p.pregunta)}
+                onChange={(e) => marca(p.pregunta, e.target.checked)}
+              />
+              {p.pregunta}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <label className="campo">
+        Tu nombre
+        <input
+          type="text"
+          autoComplete="name"
+          value={firma}
+          onChange={(e) => {
+            setCopiado(false);
+            setFirma(e.target.value);
+          }}
+        />
+      </label>
+      <button type="button" className="boton" onClick={copiar}>
+        {copiado ? 'Texto copiado' : 'Copiar el escrito'}
+      </button>
+      <details className="denuncia-texto">
+        <summary>Ver el escrito</summary>
         <pre>{texto}</pre>
       </details>
     </details>

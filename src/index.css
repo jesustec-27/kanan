@@ -1183,6 +1183,44 @@ input[type='search']:hover {
   height: 1.25rem;
 }
 
+.campo {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  border: 0;
+  font-weight: 600;
+}
+
+.campo legend {
+  padding: 0;
+  margin-bottom: 0.2rem;
+}
+
+.campo .reserva {
+  align-items: flex-start;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.campo .reserva input {
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+.campo textarea,
+.campo input[type='text'] {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.7rem 0.9rem;
+  font: inherit;
+  font-weight: 400;
+  color: var(--tinta);
+  background: var(--fondo);
+  border: 1px solid var(--linea);
+  border-radius: 0.6rem;
+}
+
 .denuncia-texto pre {
   max-height: 18rem;
   overflow: auto;
