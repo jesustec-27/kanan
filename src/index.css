@@ -1163,7 +1163,7 @@ input[type='search']:hover {
   line-height: 1.45;
 }
 
-.participa a {
+.participa > p a {
   color: inherit;
   text-underline-offset: 0.2em;
 }
@@ -1205,6 +1205,7 @@ input[type='search']:hover {
 
 .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
   padding-top: 0.8rem;
 }
@@ -1281,6 +1282,7 @@ input[type='search']:hover {
   font: inherit;
   font-size: 0.875rem;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   background: var(--fondo);
   border-radius: 0.6rem;
 }
