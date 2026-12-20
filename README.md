@@ -390,4 +390,4 @@ An AWS Budgets alert is set at 10 USD.
 
 ## License
 
-Not yet decided.
+[MIT](LICENSE). The data sources keep their own licenses (see [Data sources](#data-sources)).
