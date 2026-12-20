@@ -6,6 +6,8 @@
 #
 # La primera vez, antes: la llave de Global Forest Watch en Parameter Store
 # (SecureString, /kanan/GFW_API_KEY). Ver scripts/gfw-llave.sh.
+# Y la llave privada de las notificaciones del navegador (SecureString,
+# /kanan/VAPID_PRIVADA); la pública está en compartido/notificaciones.ts.
 #
 # CORREO_ALERTAS=tu@correo sh ingesta/desplegar.sh cambia el correo que recibe
 # el aviso cuando la ingesta falla. Sin la variable se queda el que ya estaba.

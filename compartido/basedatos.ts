@@ -125,6 +125,30 @@ export type Database = {
         }
         Relationships: []
       }
+      suscripcion_push: {
+        Row: {
+          auth: string
+          createdAt: string
+          endpoint: string
+          municipio: string
+          p256dh: string
+        }
+        Insert: {
+          auth: string
+          createdAt?: string
+          endpoint: string
+          municipio: string
+          p256dh: string
+        }
+        Update: {
+          auth?: string
+          createdAt?: string
+          endpoint?: string
+          municipio?: string
+          p256dh?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

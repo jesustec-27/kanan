@@ -17,6 +17,13 @@ import type { Entorno, Terreno } from '../compartido/terreno';
 import { cenotesCerca, type Cenotes } from '../compartido/cenotes';
 import { poligonoEnLatLng } from '../compartido/coordenadas';
 import { alertasEn } from '../compartido/desmonte';
+import webpush from 'web-push';
+import {
+  claveMunicipio,
+  mensajeDe,
+  SITIO,
+  VAPID_PUBLICA,
+} from '../compartido/notificaciones';
 import {
   coberturaDelTerreno,
   coberturaDeZona,
@@ -30,13 +37,10 @@ const bd = createClient<Database>(process.env.AMPLIFY_BACKEND_URL!, {
   awsCredentialsProvider: fromNodeProviderChain(),
 });
 
-/** Llave de Global Forest Watch, guardada cifrada en Parameter Store. */
-async function llaveGfw() {
+/** Un valor cifrado de Parameter Store (llaves de GFW y de notificaciones). */
+async function parametro(nombre: string | undefined) {
   const r = await new SSMClient({}).send(
-    new GetParameterCommand({
-      Name: process.env.GFW_PARAMETRO,
-      WithDecryption: true,
-    }),
+    new GetParameterCommand({ Name: nombre, WithDecryption: true }),
   );
   return r.Parameter!.Value!;
 }
@@ -142,6 +146,11 @@ async function todos() {
  * actualizar solo cambian los campos que trae el registro.
  */
 async function guarda(registro: Registro) {
+  const previo = await bd
+    .from('aviso')
+    .select('expediente')
+    .eq('expediente', registro.expediente)
+    .limit(1);
   const { error } = await bd
     .from('aviso')
     .upsert(
@@ -159,7 +168,62 @@ async function guarda(registro: Registro) {
     `Guardado ${registro.expediente} · ${registro.municipio} · ${registro.tipoProyecto} · ` +
       `vence ${registro.fechaLimite}`,
   );
+  // Solo los avisos que no estaban: recargar un día no vuelve a avisar. Si no
+  // se pudo saber si estaba, no se avisa (mejor callar que repetir).
+  if (!previo.error && !previo.data.length) {
+    try {
+      await notifica(registro);
+    } catch (e) {
+      console.error(`Notificaciones de ${registro.expediente}:`, e);
+    }
+  }
   return true;
+}
+
+let vapidListo = false;
+
+/**
+ * Notificación del navegador a quien sigue el municipio del aviso, si su
+ * plazo sigue abierto. Las suscripciones que el servicio da por muertas (404
+ * o 410: la persona dejó de seguir o borró los datos del sitio) se borran.
+ */
+async function notifica(a: Registro) {
+  if (a.fechaLimite < hoyEnMerida()) return;
+  if (!vapidListo) {
+    webpush.setVapidDetails(
+      SITIO,
+      VAPID_PUBLICA,
+      await parametro(process.env.VAPID_PARAMETRO),
+    );
+    vapidListo = true;
+  }
+  // ponytail: se leen todas y se filtran aquí (el municipio puede venir sin
+  // acentos). Con miles de suscripciones, guardar la clave normalizada.
+  const { data, error } = await bd.from('suscripcion_push').select('*');
+  if (error) throw new Error(`${error.code}: ${error.message}`);
+  const clave = claveMunicipio(a.municipio);
+  const subs = data.filter((s) => claveMunicipio(s.municipio) === clave);
+  const mensaje = JSON.stringify(mensajeDe(a));
+  let enviadas = 0;
+  for (const s of subs) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        mensaje,
+        // Si el teléfono está apagado, el servicio la guarda hasta dos días.
+        { TTL: 2 * 24 * 60 * 60, urgency: 'high' },
+      );
+      enviadas++;
+    } catch (e) {
+      const estado = (e as { statusCode?: number }).statusCode;
+      if (estado === 404 || estado === 410)
+        await bd.from('suscripcion_push').delete().eq('endpoint', s.endpoint);
+      else console.error(`  envío a ${new URL(s.endpoint).host}:`, e);
+    }
+  }
+  console.log(
+    `Notificaciones de ${a.expediente} (${a.municipio}): ${enviadas} de ${subs.length}`,
+  );
 }
 
 /**
@@ -445,7 +509,7 @@ const DIAS_VIGILANCIA = 365;
  * polígono. Un aviso que falla no detiene a los demás.
  */
 async function revisaAlertas() {
-  const llave = await llaveGfw();
+  const llave = await parametro(process.env.GFW_PARAMETRO);
   const hoy = hoyEnMerida();
   const limite = new Date(`${hoy}T12:00:00Z`);
   limite.setUTCDate(limite.getUTCDate() - DIAS_VIGILANCIA);

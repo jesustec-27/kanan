@@ -1286,3 +1286,84 @@ input[type='search']:hover {
   background: var(--fondo);
   border-radius: 0.6rem;
 }
+
+/* Avisarme: notificaciones del navegador por municipio */
+.avisarme {
+  margin: 1.75rem 0 0;
+  padding: 1.1rem 1.2rem;
+  background: var(--papel);
+  border-radius: var(--radio);
+}
+
+.lista .avisarme h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.avisarme p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.avisarme-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.avisarme select {
+  border-color: var(--piedra);
+}
+
+.boton:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.seguidos {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seguidos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--linea);
+}
+
+.boton-texto {
+  min-height: 2.75rem;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--tinta);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.avisarme-error {
+  margin-top: 0.6rem !important;
+  color: var(--kankab);
+  font-weight: 700;
+}
+
+.avisarme-ficha {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.avisarme-ficha .boton {
+  gap: 0.5rem;
+}

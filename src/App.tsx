@@ -20,6 +20,9 @@ import { leeJson } from './leeJson';
 import type { Alertas } from '../compartido/desmonte';
 import { ligaCorreo, textoDenuncia } from './denuncia';
 import { textoObservaciones } from './observaciones';
+import { Bloqueado, dejar, seguidos, seguir, soporte } from './notificaciones';
+import { claveMunicipio } from '../compartido/notificaciones';
+import catalogoMunicipios from '../compartido/municipios.json';
 import type { Entorno, Terreno as Medicion } from '../compartido/terreno';
 import type { Cenotes } from '../compartido/cenotes';
 import { NIVELES, nivelDeImpacto, type Impacto } from '../compartido/impacto';
@@ -502,6 +505,8 @@ export default function App() {
               )}
             </section>
 
+            <Avisarme filtro={municipio} />
+
             {cerrados.length > 0 && (
               <section aria-labelledby="t-cerrados">
                 <h2 id="t-cerrados">
@@ -555,6 +560,171 @@ const medicion = (a: AvisoBD) => {
 
 const arbolesEn = (c?: { clases: { clase: string; hectareas: number }[] }) =>
   c?.clases.find((x) => x.clase === 'arboles')?.hectareas ?? 0;
+
+/** Los 106 municipios de Yucatán (INEGI), para seguir cualquiera. */
+const MUNICIPIOS = Object.keys(catalogoMunicipios).sort((a, b) =>
+  a.localeCompare(b, 'es'),
+);
+
+/** El nombre del catálogo para un municipio escrito como venga en el aviso. */
+const delCatalogo = (m: string) =>
+  MUNICIPIOS.find((x) => claveMunicipio(x) === claveMunicipio(m)) ?? m;
+
+const AVISO_IOS =
+  'En iPhone, primero agrega Kanan Lu’um a tu pantalla de inicio: toca Compartir y luego «Agregar a inicio». Ábrela desde ahí para activar los avisos.';
+
+function useAvisarme() {
+  const lista = useSyncExternalStore(seguidos.suscribe, seguidos.lee);
+  const [trabajando, setTrabajando] = useState(false);
+  const [error, setError] = useState('');
+  const corre = async (f: () => Promise<void>) => {
+    setTrabajando(true);
+    setError('');
+    try {
+      await f();
+    } catch (e) {
+      console.error(e);
+      setError(
+        e instanceof Bloqueado
+          ? 'Bloqueaste los avisos en este navegador. Permite las notificaciones de este sitio en la configuración y vuelve a intentar.'
+          : 'No se pudo. Revisa tu conexión y vuelve a intentar.',
+      );
+    } finally {
+      setTrabajando(false);
+    }
+  };
+  return { lista, trabajando, error, corre };
+}
+
+/** En la lista: elegir cualquier municipio y ver los que ya se siguen. */
+function Avisarme({ filtro }: { filtro: string }) {
+  const s = soporte();
+  const { lista, trabajando, error, corre } = useAvisarme();
+  const [elegido, setElegido] = useState('');
+  const m = elegido || (filtro ? delCatalogo(filtro) : '');
+  if (s === 'no') return null;
+  return (
+    <section className="avisarme" aria-labelledby="t-avisarme">
+      <h2 id="t-avisarme">
+        <Campana />
+        Avisarme de proyectos nuevos
+      </h2>
+      {s === 'instalar-ios' ? (
+        <p>{AVISO_IOS}</p>
+      ) : (
+        <>
+          <p className="tenue">
+            Te llega una notificación a este teléfono cuando entra a consulta un
+            proyecto en tu municipio. Sin cuenta y sin dar tus datos.
+          </p>
+          <div className="avisarme-fila">
+            <label>
+              <span className="oculto">Municipio para recibir avisos</span>
+              <select value={m} onChange={(e) => setElegido(e.target.value)}>
+                <option value="">Elige tu municipio</option>
+                {MUNICIPIOS.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="boton"
+              disabled={!m || trabajando || lista.includes(m)}
+              onClick={() => corre(() => seguir(m))}
+            >
+              {lista.includes(m) ? 'Ya recibes avisos' : 'Avisarme'}
+            </button>
+          </div>
+          {lista.length > 0 && (
+            <ul className="seguidos">
+              {lista.map((x) => (
+                <li key={x}>
+                  <span>
+                    Recibes avisos de <strong>{x}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="boton-texto"
+                    disabled={trabajando}
+                    onClick={() => corre(() => dejar(x))}
+                  >
+                    Dejar de recibir
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {error && (
+            <p className="avisarme-error" role="alert">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** En la ficha: seguir el municipio del proyecto con un toque. */
+function AvisarmeFicha({ municipio }: { municipio: string }) {
+  const { lista, trabajando, error, corre } = useAvisarme();
+  // En iPhone sin instalar, la instrucción está en la lista: la ficha no se
+  // alarga con ella.
+  if (soporte() !== 'si') return null;
+  const m = delCatalogo(municipio);
+  const sigue = lista.includes(m);
+  return (
+    <section className="widget avisarme-ficha" aria-label="Avisos">
+      <p>
+        {sigue ? (
+          <>
+            Recibes avisos de proyectos nuevos en <strong>{m}</strong>.
+          </>
+        ) : (
+          <>
+            ¿Quieres saber cuando haya otro proyecto en <strong>{m}</strong>?
+          </>
+        )}
+      </p>
+      <button
+        type="button"
+        className="boton boton-secundario"
+        disabled={trabajando}
+        onClick={() => corre(() => (sigue ? dejar(m) : seguir(m)))}
+      >
+        <Campana />
+        {sigue ? 'Dejar de recibir' : 'Avisarme'}
+      </button>
+      {error && (
+        <p className="avisarme-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Campana() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path
+        d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M10 20.5a2 2 0 0 0 4 0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 function Lupa() {
   return (
@@ -875,6 +1045,8 @@ function Ficha({
             </dl>
             {a.descripcion && <p className="descripcion">{a.descripcion}</p>}
           </details>
+
+          <AvisarmeFicha municipio={a.municipio} />
 
           <p className="advertencia">
             Información extraída automáticamente; verifica en el documento

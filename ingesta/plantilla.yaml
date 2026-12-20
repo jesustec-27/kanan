@@ -18,6 +18,10 @@ Parameters:
     Type: String
     Default: /kanan/GFW_API_KEY
     Description: Parameter Store (SecureString) con la llave de Global Forest Watch
+  VapidParametro:
+    Type: String
+    Default: /kanan/VAPID_PRIVADA
+    Description: Parameter Store (SecureString) con la llave privada de las notificaciones del navegador
   SitiosMapa:
     Type: CommaDelimitedList
     Description: Sitios que pueden usar la llave del mapa (https://dominio/*)
@@ -57,7 +61,9 @@ Resources:
                   - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
               - Effect: Allow
                 Action: ssm:GetParameter
-                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GfwParametro}
+                Resource:
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GfwParametro}
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${VapidParametro}
               # service_role en el backend de Gen 3, solo en esta rama.
               - Effect: Allow
                 Action: amplifygen3:Connect
@@ -80,6 +86,7 @@ Resources:
         Variables:
           AMPLIFY_BACKEND_URL: !Ref BackendUrl
           GFW_PARAMETRO: !Ref GfwParametro
+          VAPID_PARAMETRO: !Ref VapidParametro
 
   # 13:00 UTC = 7:00 en Mérida, todo el año (Yucatán no cambia de horario).
   Horario:

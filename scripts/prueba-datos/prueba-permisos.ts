@@ -9,7 +9,12 @@
  *
  * Lo que tiene que pasar, según CLAUDE.md: cualquiera lee los avisos sin
  * iniciar sesión, nadie los cambia sin ser administrador, y la lista de
- * administradores no se ve sin sesión.
+ * administradores no se ve sin sesión. Las suscripciones a notificaciones:
+ * cualquiera da de alta la suya, nadie las lee, y solo se aceptan direcciones
+ * de servicios de notificaciones.
+ *
+ * Deja una fila de prueba en suscripcion_push (el público no puede borrar):
+ * bórrala con el comando que imprime al final.
  */
 import { backend } from './conexion';
 
@@ -69,9 +74,49 @@ revisa(
   'devolvió datos sin sesión',
 );
 
+// 5. Visitante sin sesión: da de alta una suscripción (dos veces, sin error).
+const PRUEBA_PUSH = {
+  endpoint: 'https://fcm.googleapis.com/fcm/send/prueba-permisos-kanan',
+  p256dh: 'B'.repeat(87),
+  auth: 'A'.repeat(22),
+  municipio: 'Prueba',
+};
+for (const vez of ['da de alta', 'repite']) {
+  const r = await backend.from('suscripcion_push').upsert([PRUEBA_PUSH], {
+    onConflict: 'endpoint,municipio',
+    ignoreDuplicates: true,
+  });
+  revisa(
+    `un visitante sin sesión ${vez} su suscripción`,
+    !r.error,
+    JSON.stringify(r.error),
+  );
+}
+
+// 6. Visitante sin sesión: NO lee las suscripciones.
+const subs = await backend.from('suscripcion_push').select('endpoint');
+revisa(
+  'un visitante sin sesión NO lee las suscripciones',
+  Boolean(subs.error) || !subs.data?.length,
+  `devolvió ${subs.data?.length} fila(s)`,
+);
+
+// 7. Solo direcciones de servicios de notificaciones (la ingesta les hace POST).
+const rara = await backend
+  .from('suscripcion_push')
+  .insert({ ...PRUEBA_PUSH, endpoint: 'https://ejemplo.com/robame' });
+revisa(
+  'NO acepta una dirección que no es de un servicio de notificaciones',
+  Boolean(rara.error),
+  'aceptó https://ejemplo.com',
+);
+
 console.log(
   fallas
     ? `\n${fallas} regla(s) mal.`
-    : '\nLas 4 reglas se comportan como se esperaba.',
+    : '\nLas 8 comprobaciones se comportan como se esperaba.',
+);
+console.log(
+  `Para borrar la fila de prueba:\n  aws amplifygen3 db query --env <entorno> "delete from public.suscripcion_push where endpoint = '${PRUEBA_PUSH.endpoint}'"`,
 );
 process.exit(fallas ? 1 : 0);
