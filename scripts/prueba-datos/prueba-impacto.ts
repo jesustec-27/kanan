@@ -60,7 +60,7 @@ const sinMedir = nivelDeImpacto({
   terreno: null,
 });
 assert.equal(sinMedir.nivel, 'bajo');
-assert.match(sinMedir.razones.at(-1)!, /No se pudo medir/);
+assert.match(sinMedir.razones.at(-1)!, /couldn't be measured/);
 // Cenotes: un cuadrado de ~1.1 km alrededor de un cenote real del atlas
 // (Cenote de Catzin, Chemax) lo tiene dentro; corrido 1.3 km al este, a ~200 m.
 const [lng0, lat0] = [-87.8661307, 20.7172475];

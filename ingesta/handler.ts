@@ -6,8 +6,10 @@ import type { Aviso, Database } from '../compartido/aviso';
 import {
   avisosDelDia,
   explicaImpacto,
+  traduceImpacto,
   type Vertice,
 } from '../compartido/diario-oficial';
+import type { Impacto } from '../compartido/impacto';
 import {
   avisosDeGaceta,
   DIAS_CONSULTA_FEDERAL,
@@ -237,6 +239,8 @@ async function notifica(a: Registro) {
  *  - `{"recalcularTerreno":true}` vuelve a medir terreno y cenotes, sin OCR
  *    ni Bedrock;
  *  - `{"recalcularImpacto":true}` solo vuelve a redactar la explicación;
+ *  - `{"traducirImpacto":true}` agrega el inglés a las explicaciones que no
+ *    lo tienen, sin cambiar el español;
  *  - `{"revisarAlertas":true}` solo busca alertas de desmonte.
  */
 export const handler: EventBridgeHandler<
@@ -246,6 +250,7 @@ export const handler: EventBridgeHandler<
     gacetas?: { anio: number; desde: number; hasta: number };
     recalcularTerreno?: boolean;
     recalcularImpacto?: boolean;
+    traducirImpacto?: boolean;
     revisarAlertas?: boolean;
   },
   void
@@ -253,6 +258,7 @@ export const handler: EventBridgeHandler<
   const d = evento.detail;
   if (d?.recalcularTerreno) return recalculaTerreno();
   if (d?.recalcularImpacto) return recalculaImpacto();
+  if (d?.traducirImpacto) return traduceImpactos();
   if (d?.revisarAlertas) return revisaAlertas();
   if (d?.gacetas)
     return void (await ingestaGacetas(
@@ -499,6 +505,23 @@ async function recalculaImpacto() {
     }
   }
   console.log(`Impacto explicado en ${explicados} de ${data.length} aviso(s)`);
+}
+
+async function traduceImpactos() {
+  const data = await todos();
+  let traducidos = 0;
+  for (const a of data) {
+    const impacto = a.impacto as Impacto | null;
+    if (!impacto || impacto.en) continue;
+    try {
+      impacto.en = await traduceImpacto(impacto);
+      await cambia(a.expediente, { impacto });
+      traducidos++;
+    } catch (e) {
+      console.error(`No se pudo traducir ${a.expediente}:`, e);
+    }
+  }
+  console.log(`Impacto traducido en ${traducidos} de ${data.length} aviso(s)`);
 }
 
 /** Avisos de hasta un año atrás: después el permiso ya se resolvió. */

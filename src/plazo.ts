@@ -41,9 +41,9 @@ function siguiente(d: string) {
   return f.toISOString().slice(0, 10);
 }
 
-/** "16 de enero de 2026" */
+/** "January 16, 2026" (los escritos usan su propia fecha, en español). */
 export const fechaLarga = (d: string) =>
-  new Date(`${d}T12:00:00Z`).toLocaleDateString('es-MX', {
+  new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

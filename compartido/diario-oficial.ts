@@ -27,8 +27,10 @@ import { centroEnLatLng, type Vertice } from './coordenadas';
 import { fechaLimiteHabil } from './dias-inhabiles';
 import {
   INSTRUCCIONES_IMPACTO,
+  INSTRUCCIONES_TRADUCCION,
   datosParaImpacto,
   validaImpacto,
+  validaTraduccion,
   type Impacto,
 } from './impacto';
 
@@ -243,6 +245,52 @@ export function explicaImpacto(
       return validaImpacto(
         r.output?.message?.content?.[0]?.text ?? '',
         MODELO_IMPACTO,
+      );
+    },
+    registra,
+  ).then(async (impacto) => {
+    // Sin la traducción, la ficha muestra el español: no se pierde el aviso.
+    try {
+      impacto.en = await traduceImpacto(impacto, registra);
+    } catch (e) {
+      console.error('Sin traducción al inglés:', e);
+    }
+    return impacto;
+  });
+}
+
+/** La explicación y las preguntas en inglés, para la interfaz. */
+export function traduceImpacto(
+  impacto: Impacto,
+  registra?: (mensaje: string) => void,
+) {
+  return reintenta(
+    'traducción del impacto',
+    2,
+    async () => {
+      const r = await bedrock.send(
+        new ConverseCommand({
+          modelId: MODELO_IMPACTO,
+          system: [{ text: INSTRUCCIONES_TRADUCCION }],
+          messages: [
+            {
+              role: 'user',
+              content: [
+                {
+                  text: JSON.stringify({
+                    explicacion: impacto.explicacion,
+                    preguntas: impacto.preguntas.map((p) => p.pregunta),
+                  }),
+                },
+              ],
+            },
+          ],
+          inferenceConfig: { maxTokens: 1500, temperature: 0 },
+        }),
+      );
+      return validaTraduccion(
+        r.output?.message?.content?.[0]?.text ?? '',
+        impacto,
       );
     },
     registra,

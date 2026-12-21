@@ -9,9 +9,9 @@ self.addEventListener('push', (evento) => {
   }
   evento.waitUntil(
     self.registration.showNotification(m.titulo || "Kanan Lu'um", {
-      body: m.cuerpo || 'Hay un proyecto nuevo en consulta pública.',
+      body: m.cuerpo || 'There is a new project under public consultation.',
       icon: '/icono-192.png',
-      lang: 'es',
+      lang: 'en',
       // Un mismo aviso no se apila dos veces.
       tag: m.url || 'kanan',
       data: { url: m.url || '/' },

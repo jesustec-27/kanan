@@ -25,13 +25,18 @@ import { claveMunicipio } from '../compartido/notificaciones';
 import catalogoMunicipios from '../compartido/municipios.json';
 import type { Entorno, Terreno as Medicion } from '../compartido/terreno';
 import type { Cenotes } from '../compartido/cenotes';
-import { NIVELES, nivelDeImpacto, type Impacto } from '../compartido/impacto';
+import {
+  NIVELES,
+  nivelDeImpacto,
+  tipoEnIngles,
+  type Impacto,
+} from '../compartido/impacto';
 
 const Mapa = lazy(() =>
   import('./Mapa').catch(() => ({
     default: () => (
       <div className="mapa mapa-vacio">
-        No se pudo cargar el mapa. La lista tiene la misma información.
+        The map couldn't load. The list has the same information.
       </div>
     ),
   })),
@@ -183,8 +188,8 @@ export default function App() {
     } catch (e) {
       console.error(e);
       const mensaje = navigator.onLine
-        ? 'No se pudieron cargar los avisos. Vuelve a intentar en un momento.'
-        : 'Sin conexión a internet. Conéctate y vuelve a intentar.';
+        ? "Couldn't load the projects. Try again in a moment."
+        : 'No internet connection. Connect and try again.';
       // Con copia guardada se sigue mostrando, con su fecha; sin ella, el error.
       setCarga((c) =>
         c.estado === 'listo' && c.guardadoEl
@@ -221,6 +226,7 @@ export default function App() {
             [
               a.nombreProyecto,
               a.tipoProyecto,
+              tipoEnIngles(a.tipoProyecto),
               a.expediente,
               a.promovente,
               a.localidad,
@@ -328,12 +334,12 @@ export default function App() {
         <p className="marca" translate="no">
           Kanan Lu'um
         </p>
-        <h1>Proyectos en consulta pública ambiental en Yucatán</h1>
+        <h1>Projects under public environmental consultation in Yucatán</h1>
         <p className="entrada">
-          Cuando el Estado publica un proyecto, hay 5 días hábiles para
-          revisarlo en persona y opinar; en los federales de Semarnat, 10 para
-          pedir una consulta pública. Aquí ves cuáles son, cuánto tiempo queda y
-          qué monte hay en juego.
+          When the state publishes a project, people have 5 business days to
+          review it in person and comment; for federal projects (Semarnat), 10
+          days to request a public consultation. See which projects are open,
+          how much time is left and how much forest is at stake.
         </p>
         <Avisarme filtro={municipio} />
       </header>
@@ -341,7 +347,7 @@ export default function App() {
       <div className="lienzo">
         {mapa ? (
           <Suspense
-            fallback={<div className="mapa mapa-vacio">Cargando el mapa…</div>}
+            fallback={<div className="mapa mapa-vacio">Loading the map…</div>}
           >
             <Mapa
               region={mapa.region}
@@ -362,7 +368,7 @@ export default function App() {
           </Suspense>
         ) : (
           <div className="mapa mapa-vacio">
-            El mapa no está disponible. La lista sí.
+            The map isn't available. The list is.
           </div>
         )}
 
@@ -370,15 +376,15 @@ export default function App() {
           <div className="mapa-titulo vidrio-oscuro">
             <p className="mapa-titulo-n">
               {abiertos.length === 0
-                ? 'Ningún proyecto en consulta hoy'
+                ? 'No projects under consultation today'
                 : abiertos.length === 1
-                  ? '1 proyecto en consulta'
-                  : `${abiertos.length} proyectos en consulta`}
+                  ? '1 project under consultation'
+                  : `${abiertos.length} projects under consultation`}
             </p>
             {medidos.length > 0 && (
               <p>
-                {ha(haTotal, 0)} ha de árboles en los {medidos.length} terrenos
-                que se pudieron medir. Elige uno para verlo en 3D.
+                {ha(haTotal, 0)} ha of trees on the {medidos.length} sites that
+                could be measured. Pick one to see it in 3D.
               </p>
             )}
           </div>
@@ -386,53 +392,52 @@ export default function App() {
 
         {escritorio && avisoAbierto && conTerreno ? (
           <div className="escenario vidrio">
-            <div className="conmutador" role="group" aria-label="Qué mostrar">
+            <div className="conmutador" role="group" aria-label="What to show">
               <button
                 type="button"
                 aria-pressed={!desmonte}
                 onClick={() => setDesmonte(false)}
               >
-                Hoy
+                Today
               </button>
               <button
                 type="button"
                 aria-pressed={desmonte}
                 onClick={() => setDesmonte(true)}
               >
-                Si se desmonta
+                If it is cleared
               </button>
             </div>
-            <ul className="claves" aria-label="Qué se ve en el mapa">
+            <ul className="claves" aria-label="Map key">
               {desmonte ? (
                 <>
-                  <li data-clave="desmonte">Terreno desmontado</li>
+                  <li data-clave="desmonte">Cleared land</li>
                   <li data-clave="borde">
-                    Árboles a menos de {conTerreno.alrededor?.distanciaM ?? 100}{' '}
-                    m
+                    Trees within {conTerreno.alrededor?.distanciaM ?? 100} m
                   </li>
                 </>
               ) : (
                 <li data-clave="arbol">
-                  Árboles según el satélite (altura exagerada)
+                  Trees seen by satellite (height exaggerated)
                 </li>
               )}
-              <li data-clave="muro">Orilla del terreno</li>
+              <li data-clave="muro">Site boundary</li>
             </ul>
             <p aria-live="polite" className="escenario-nota">
               {desmonte
-                ? 'Escenario, no una predicción: el aviso no dice cuánto se desmontaría.'
-                : 'Lo que el satélite ve hoy dentro y alrededor del terreno.'}
+                ? "A scenario, not a prediction: the notice doesn't say how much would be cleared."
+                : 'What the satellite sees today on and around the site.'}
             </p>
           </div>
         ) : (
           !(escritorio && avisoAbierto) && (
-            <ul className="leyenda vidrio" aria-label="Colores del mapa">
-              <li data-urgencia="holgado">3 días o más</li>
-              <li data-urgencia="pronto">2 días</li>
-              <li data-urgencia="ultimo">Último día</li>
-              <li data-urgencia="cerrado">Cerró</li>
-              <li className="leyenda-tamano">Más grande, más árboles</li>
-              <li className="leyenda-federal">Federal, lugar aproximado</li>
+            <ul className="leyenda vidrio" aria-label="Map colors">
+              <li data-urgencia="holgado">3 days or more</li>
+              <li data-urgencia="pronto">2 days</li>
+              <li data-urgencia="ultimo">Last day</li>
+              <li data-urgencia="cerrado">Closed</li>
+              <li className="leyenda-tamano">Bigger, more trees</li>
+              <li className="leyenda-federal">Federal, approximate location</li>
             </ul>
           )
         )}
@@ -440,13 +445,13 @@ export default function App() {
 
       <main className="lista">
         {carga.estado === 'cargando' && (
-          <p className="estado">Cargando avisos…</p>
+          <p className="estado">Loading projects…</p>
         )}
         {carga.estado === 'error' && (
           <div className="estado" role="alert">
             <p>{carga.mensaje}</p>
             <button type="button" className="boton" onClick={reintentar}>
-              Volver a intentar
+              Try again
             </button>
           </div>
         )}
@@ -454,31 +459,31 @@ export default function App() {
           <>
             {carga.guardadoEl && (
               <p className="estado" role="status">
-                Mostrando los avisos guardados en este teléfono el{' '}
+                Showing the projects saved on this device on{' '}
                 {fechaLarga(carga.guardadoEl)}.{' '}
                 {carga.sinActualizar
-                  ? 'No se pudieron traer avisos nuevos: revisa tu conexión.'
-                  : 'Buscando avisos nuevos…'}
+                  ? "Couldn't get new ones: check your connection."
+                  : 'Checking for new ones…'}
               </p>
             )}
             <div className="filtros">
               <label className="buscar">
-                <span className="oculto">Buscar</span>
+                <span className="oculto">Search</span>
                 <Lupa />
                 <input
                   type="search"
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
-                  placeholder="Buscar proyecto o lugar"
+                  placeholder="Project or place"
                 />
               </label>
               <label className="municipio">
-                <span className="oculto">Municipio</span>
+                <span className="oculto">Municipality</span>
                 <select
                   value={municipio}
                   onChange={(e) => setMunicipio(e.target.value)}
                 >
-                  <option value="">Todo Yucatán ({avisos.length})</option>
+                  <option value="">All of Yucatán ({avisos.length})</option>
                   {municipios.map((m) => (
                     <option key={m} value={m} translate="no">
                       {m}
@@ -490,7 +495,7 @@ export default function App() {
 
             <section aria-labelledby="t-abiertos">
               <h2 id="t-abiertos">
-                En consulta ahora{' '}
+                Open for consultation{' '}
                 <span className="cuantos">{abiertos.length}</span>
               </h2>
               {abiertos.length ? (
@@ -504,8 +509,8 @@ export default function App() {
               ) : (
                 <p className="vacio">
                   {busqueda
-                    ? `Ningún proyecto en consulta coincide con «${busqueda}».`
-                    : `Hoy no hay proyectos en consulta${municipio ? ` en ${municipio}` : ''}. Kanan Lu'um revisa el Diario Oficial y la Gaceta de Semarnat cada mañana a las 7.`}
+                    ? `No project under consultation matches “${busqueda}”.`
+                    : `No projects under consultation today${municipio ? ` in ${municipio}` : ''}. Kanan Lu'um checks the state's official gazette and Semarnat's gazette every morning at 7.`}
                 </p>
               )}
             </section>
@@ -513,7 +518,7 @@ export default function App() {
             {cerrados.length > 0 && (
               <section aria-labelledby="t-cerrados">
                 <h2 id="t-cerrados">
-                  Ya cerraron <span className="cuantos">{cerrados.length}</span>
+                  Closed <span className="cuantos">{cerrados.length}</span>
                 </h2>
                 <ul className="avisos">
                   {cerrados.map((a) => (
@@ -529,10 +534,10 @@ export default function App() {
       </main>
 
       <footer className="pie">
-        Kanan Lu'um lee el Diario Oficial del Gobierno del Estado de Yucatán
-        cada mañana y extrae los avisos de la Secretaría de Desarrollo
-        Sustentable. <em translate="no">Kanan Lu'um</em> significa «cuidar la
-        tierra» en maya.
+        Every morning, Kanan Lu'um reads Yucatán's official state gazette and
+        Semarnat's federal gazette and extracts the consultation notices.{' '}
+        <em translate="no">Kanan Lu'um</em> means “take care of the land” in
+        Yucatec Maya.
       </footer>
 
       <Ficha
@@ -550,7 +555,7 @@ const ha = (n: number, decimales = 1) =>
   n.toLocaleString('es-MX', { maximumFractionDigits: decimales });
 
 const fechaCorta = (d: string) =>
-  new Date(`${d}T12:00:00Z`).toLocaleDateString('es-MX', {
+  new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', {
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',
@@ -575,7 +580,7 @@ const delCatalogo = (m: string) =>
   MUNICIPIOS.find((x) => claveMunicipio(x) === claveMunicipio(m)) ?? m;
 
 const AVISO_IOS =
-  'En iPhone, primero agrega Kanan Lu’um a tu pantalla de inicio: toca Compartir y luego «Agregar a inicio». Ábrela desde ahí para activar los avisos.';
+  'On iPhone, first add Kanan Lu’um to your Home Screen: tap Share, then “Add to Home Screen”. Open it from there to turn on alerts.';
 
 function useAvisarme() {
   const lista = useSyncExternalStore(seguidos.suscribe, seguidos.lee);
@@ -590,8 +595,8 @@ function useAvisarme() {
       console.error(e);
       setError(
         e instanceof Bloqueado
-          ? 'Bloqueaste los avisos en este navegador. Permite las notificaciones de este sitio en la configuración y vuelve a intentar.'
-          : 'No se pudo. Revisa tu conexión y vuelve a intentar.',
+          ? 'Notifications are blocked in this browser. Allow notifications for this site in your settings and try again.'
+          : "That didn't work. Check your connection and try again.",
       );
     } finally {
       setTrabajando(false);
@@ -608,10 +613,10 @@ function Avisarme({ filtro }: { filtro: string }) {
   const m = elegido || (filtro ? delCatalogo(filtro) : '');
   if (s === 'no') return null;
   const resumen = !lista.length
-    ? 'Avisarme de proyectos nuevos'
+    ? 'Notify me of new projects'
     : lista.length === 1
-      ? `Recibes avisos de ${lista[0]}`
-      : `Recibes avisos de ${lista[0]} y ${lista.length - 1} más`;
+      ? `Alerts on for ${lista[0]}`
+      : `Alerts on for ${lista[0]} and ${lista.length - 1} more`;
   return (
     <details className="avisarme">
       <summary className="boton boton-secundario">
@@ -624,14 +629,14 @@ function Avisarme({ filtro }: { filtro: string }) {
         ) : (
           <>
             <p className="tenue">
-              Te llega una notificación cuando entra a consulta un proyecto en
-              tu municipio. Sin cuenta y sin dar tus datos.
+              Get a notification when a project in your municipality enters
+              public consultation. No account, no personal data.
             </p>
             <div className="avisarme-fila">
               <label>
-                <span className="oculto">Municipio para recibir avisos</span>
+                <span className="oculto">Municipality to get alerts for</span>
                 <select value={m} onChange={(e) => setElegido(e.target.value)}>
-                  <option value="">Elige tu municipio</option>
+                  <option value="">Choose your municipality</option>
                   {MUNICIPIOS.map((x) => (
                     <option key={x} value={x} translate="no">
                       {x}
@@ -645,7 +650,7 @@ function Avisarme({ filtro }: { filtro: string }) {
                 disabled={!m || trabajando || lista.includes(m)}
                 onClick={() => corre(() => seguir(m))}
               >
-                {lista.includes(m) ? 'Ya recibes avisos' : 'Avisarme'}
+                {lista.includes(m) ? 'Alerts already on' : 'Notify me'}
               </button>
             </div>
             {lista.length > 0 && (
@@ -653,7 +658,7 @@ function Avisarme({ filtro }: { filtro: string }) {
                 {lista.map((x) => (
                   <li key={x}>
                     <span>
-                      Recibes avisos de <strong>{x}</strong>
+                      Alerts on for <strong>{x}</strong>
                     </span>
                     <button
                       type="button"
@@ -661,7 +666,7 @@ function Avisarme({ filtro }: { filtro: string }) {
                       disabled={trabajando}
                       onClick={() => corre(() => dejar(x))}
                     >
-                      Dejar de recibir
+                      Turn off
                     </button>
                   </li>
                 ))}
@@ -688,15 +693,15 @@ function AvisarmeFicha({ municipio }: { municipio: string }) {
   const m = delCatalogo(municipio);
   const sigue = lista.includes(m);
   return (
-    <section className="widget avisarme-ficha" aria-label="Avisos">
+    <section className="widget avisarme-ficha" aria-label="Alerts">
       <p>
         {sigue ? (
           <>
-            Recibes avisos de proyectos nuevos en <strong>{m}</strong>.
+            You get alerts for new projects in <strong>{m}</strong>.
           </>
         ) : (
           <>
-            ¿Quieres saber cuando haya otro proyecto en <strong>{m}</strong>?
+            Want to know when there is another project in <strong>{m}</strong>?
           </>
         )}
       </p>
@@ -707,7 +712,7 @@ function AvisarmeFicha({ municipio }: { municipio: string }) {
         onClick={() => corre(() => (sigue ? dejar(m) : seguir(m)))}
       >
         <Campana />
-        {sigue ? 'Dejar de recibir' : 'Avisarme'}
+        {sigue ? 'Turn off alerts' : 'Notify me'}
       </button>
       {error && (
         <p className="avisarme-error" role="alert">
@@ -793,19 +798,19 @@ function TarjetaAbierta({
       <span className="tarjeta-cabeza">
         <strong>{titulo(a)}</strong>
         <span className="chip chip-plazo">
-          {a.dias === 1 ? 'Último día' : `${a.dias} días`}
+          {a.dias === 1 ? 'Last day' : `${a.dias} days`}
         </span>
       </span>
       <span className="tenue">{lugar(a)}</span>
       <Linea aviso={a} />
       <span className="tarjeta-chips">
         <span className="chip chip-nivel" data-nivel={nivel(a).nivel}>
-          Impacto {nivel(a).nivel}
+          {capital(NIVEL_EN[nivel(a).nivel])} impact
         </span>
         {federal(a) && <span className="chip chip-federal">Federal</span>}
       </span>
       {arboles > 0 && (
-        <span className="tenue">{ha(arboles)} ha de árboles en el terreno</span>
+        <span className="tenue">{ha(arboles)} ha of trees on the site</span>
       )}
     </button>
   );
@@ -835,12 +840,10 @@ function TarjetaCerrada({
           className="chip chip-oscuro chip-punto"
           data-nivel={nivel(a).nivel}
         >
-          Impacto {nivel(a).nivel}
+          {capital(NIVEL_EN[nivel(a).nivel])} impact
         </span>
         {arboles > 0 && (
-          <span className="chip chip-oscuro">
-            {ha(arboles, 0)} ha de árboles
-          </span>
+          <span className="chip chip-oscuro">{ha(arboles, 0)} ha of trees</span>
         )}
         {federal(a) && <span className="chip chip-oscuro">Federal</span>}
       </span>
@@ -865,9 +868,9 @@ function Linea({ aviso: a, grande }: { aviso: Aviso; grande?: boolean }) {
         ))}
       </span>
       <span className="linea-fechas">
-        <span>Publicado {fechaCorta(a.fechaPublicacion)}</span>
+        <span>Published {fechaCorta(a.fechaPublicacion)}</span>
         <span>
-          {a.urgencia === 'cerrado' ? 'Cerró' : 'Vence'}{' '}
+          {a.urgencia === 'cerrado' ? 'Closed' : 'Due'}{' '}
           {fechaCorta(a.fechaLimite)}
         </span>
       </span>
@@ -927,25 +930,19 @@ function Ficha({
         <>
           <button type="button" className="regresar" onClick={onCerrar}>
             <Flecha />
-            {escritorio ? 'Todos los proyectos' : 'Cerrar'}
+            {escritorio ? 'All projects' : 'Close'}
           </button>
 
           <header className="ficha-cabeza">
-            {nombreCorto(a) && (
-              <p className="ficha-tipo">
-                {capital(a.tipoProyecto ?? 'Proyecto')}
-              </p>
-            )}
-            <h2 id="ficha-titulo">
-              {nombreCorto(a) ?? capital(a.tipoProyecto ?? 'Proyecto')}
-            </h2>
+            {nombreCorto(a) && <p className="ficha-tipo">{tipo(a)}</p>}
+            <h2 id="ficha-titulo">{nombreCorto(a) ?? tipo(a)}</h2>
             <p className="ficha-lugar">
               {lugar(a)}
               {federal(a) && (
                 <span className="tenue">
                   {' '}
-                  · ubicación aproximada: centro{' '}
-                  {a.localidad ? `de ${a.localidad}` : 'del municipio'}
+                  · approximate location: center of{' '}
+                  {a.localidad ?? 'the municipality'}
                 </span>
               )}
             </p>
@@ -955,12 +952,12 @@ function Ficha({
               )}
               <span className="chip chip-plazo" data-urgencia={a.urgencia}>
                 {a.urgencia === 'cerrado'
-                  ? 'Consulta cerrada'
+                  ? 'Consultation closed'
                   : a.dias === 1
-                    ? 'Último día'
-                    : `Quedan ${a.dias} días hábiles`}
+                    ? 'Last day'
+                    : `${a.dias} business days left`}
               </span>
-              <span className="chip">Expediente {a.expediente}</span>
+              <span className="chip">File {a.expediente}</span>
             </p>
           </header>
 
@@ -979,19 +976,19 @@ function Ficha({
           <section className="widget" aria-labelledby="w-plazo">
             <h3 id="w-plazo">
               {federal(a)
-                ? 'Plazo para pedir consulta pública'
-                : 'Plazo para opinar'}
+                ? 'Time to request a public consultation'
+                : 'Time to comment'}
             </h3>
             <p className="widget-n" data-urgencia={a.urgencia}>
               {a.urgencia === 'cerrado'
-                ? `Cerró el ${fechaCorta(a.fechaLimite)}`
+                ? `Closed on ${fechaCorta(a.fechaLimite)}`
                 : a.dias === 1
-                  ? 'Hoy es el último día'
-                  : `${a.dias} días hábiles`}
+                  ? 'Today is the last day'
+                  : `${a.dias} business days`}
             </p>
             <Linea aviso={a} grande />
             {a.fechaLimiteAproximada && (
-              <p className="widget-nota">Fecha aproximada</p>
+              <p className="widget-nota">Approximate date</p>
             )}
           </section>
 
@@ -1005,7 +1002,7 @@ function Ficha({
 
           <div className="widgets-2">
             <section className="widget" aria-labelledby="w-sup">
-              <h3 id="w-sup">Superficie</h3>
+              <h3 id="w-sup">Area</h3>
               <p className="widget-n">
                 {a.superficieM2 == null
                   ? '—'
@@ -1014,19 +1011,21 @@ function Ficha({
                     : `${ha(a.superficieM2, 0)} m²`}
               </p>
               <p className="widget-nota">
-                {federal(a) ? 'Según la gaceta' : 'Según el aviso'}
+                {federal(a)
+                  ? 'According to the gazette'
+                  : 'According to the notice'}
               </p>
             </section>
             {federal(a) ? (
               <MonteFederal entorno={leeJson<Entorno>(a.entorno)} />
             ) : (
               <section className="widget" aria-labelledby="w-arb">
-                <h3 id="w-arb">Árboles dentro</h3>
+                <h3 id="w-arb">Trees on the site</h3>
                 <p className="widget-n">{t ? `${ha(arbolesEn(t))} ha` : '—'}</p>
                 <p className="widget-nota">
                   {t
-                    ? `${Math.round((100 * arbolesEn(t)) / t.hectareasMedidas)} % del terreno`
-                    : 'No se pudo medir'}
+                    ? `${Math.round((100 * arbolesEn(t)) / t.hectareasMedidas)}% of the site`
+                    : "Couldn't be measured"}
                 </p>
               </section>
             )}
@@ -1039,33 +1038,36 @@ function Ficha({
           <Cercanos aviso={a} avisos={avisos} onAbrir={onAbrir} />
 
           <details className="widget datos-aviso">
-            <summary>Datos del aviso</summary>
+            <summary>Notice details</summary>
             <dl className="datos">
               {a.nombreProyecto && (
                 <>
-                  <dt>Nombre en el aviso</dt>
+                  <dt>Name in the notice</dt>
                   <dd>{a.nombreProyecto}</dd>
                 </>
               )}
               {a.promovente && (
                 <>
-                  <dt>Quién lo promueve</dt>
+                  <dt>Proponent</dt>
                   <dd>{a.promovente}</dd>
                 </>
               )}
-              <dt>Publicado</dt>
+              <dt>Published</dt>
               <dd>{fechaLarga(a.fechaPublicacion)}</dd>
             </dl>
-            {a.descripcion && <p className="descripcion">{a.descripcion}</p>}
+            {a.descripcion && (
+              <p className="descripcion" lang="es">
+                {a.descripcion}
+              </p>
+            )}
           </details>
 
           <AvisarmeFicha municipio={a.municipio} />
 
           <p className="advertencia">
-            Información extraída automáticamente; verifica en el documento
-            oficial.
+            Automatically extracted; check the official document.
             {a.confianza === 'baja' &&
-              ' La lectura de este aviso salió dudosa: revísalo con más cuidado.'}
+              ' This notice was hard to read: check it with extra care.'}
           </p>
 
           {/* Una consulta cerrada ya no se puede revisar: lo útil es el aviso
@@ -1077,7 +1079,7 @@ function Ficha({
               target="_blank"
               rel="noopener"
             >
-              Compartir por WhatsApp
+              Share on WhatsApp
             </a>
             <a
               className={`boton ${a.urgencia === 'cerrado' ? '' : 'boton-secundario'}`}
@@ -1085,7 +1087,7 @@ function Ficha({
               target="_blank"
               rel="noopener"
             >
-              {federal(a) ? 'Gaceta de Semarnat' : 'Aviso original'}, pág.{' '}
+              {federal(a) ? 'Semarnat gazette' : 'Original notice'}, p.{' '}
               {a.pagina}
             </a>
           </div>
@@ -1104,10 +1106,10 @@ function Huella({ medicion: t }: { medicion: Medicion | null | undefined }) {
   if (!t)
     return (
       <section className="widget widget-oscuro" aria-labelledby="w-huella">
-        <h3 id="w-huella">Monte en juego</h3>
+        <h3 id="w-huella">Forest at stake</h3>
         <p>
-          No se pudo medir: las coordenadas del aviso no se leyeron bien y el
-          terreno no se puede dibujar.
+          Couldn't be measured: the notice's coordinates weren't read correctly,
+          so the site can't be drawn.
         </p>
       </section>
     );
@@ -1117,8 +1119,8 @@ function Huella({ medicion: t }: { medicion: Medicion | null | undefined }) {
   const total = dentro + fuera;
   return (
     <section className="widget widget-oscuro" aria-labelledby="w-huella">
-      <h3 id="w-huella">Monte en juego</h3>
-      <p className="widget-n">{ha(total)} ha de árboles</p>
+      <h3 id="w-huella">Forest at stake</h3>
+      <p className="widget-n">{ha(total)} ha of trees</p>
       {total > 0 && (
         <span className="barra" aria-hidden="true">
           <i data-clave="desmonte" style={{ flexGrow: dentro }} />
@@ -1128,16 +1130,16 @@ function Huella({ medicion: t }: { medicion: Medicion | null | undefined }) {
       <ul className="huella">
         <li data-clave="desmonte">
           <span>
-            <strong>{ha(dentro)} ha</strong> dentro del terreno: se perderían si
-            se desmonta todo.
+            <strong>{ha(dentro)} ha</strong> on the site: lost if it is all
+            cleared.
           </span>
         </li>
         {t.alrededor && (
           <li data-clave="borde">
             <span>
-              <strong>{ha(fuera)} ha</strong> a menos de {distancia} m de la
-              orilla: el monte junto a un desmonte recibe más sol, viento y
-              sequedad, y pierde árboles.
+              <strong>{ha(fuera)} ha</strong> within {distancia} m of the edge:
+              forest next to a clearing gets more sun, wind and dryness, and
+              loses trees.
             </span>
           </li>
         )}
@@ -1176,20 +1178,24 @@ function Gravedad({
   const paso = NIVELES.indexOf(n.nivel);
   return (
     <section className="widget" aria-labelledby="w-grave" data-nivel={n.nivel}>
-      <h3 id="w-grave">Qué tan grave podría ser</h3>
-      <p className="widget-n nivel-n">Impacto {n.nivel}</p>
+      <h3 id="w-grave">How serious could it be</h3>
+      <p className="widget-n nivel-n">{capital(NIVEL_EN[n.nivel])} impact</p>
       <span
         className="medidor"
         role="img"
-        aria-label={`Nivel ${paso + 1} de ${NIVELES.length}`}
+        aria-label={`Level ${paso + 1} of ${NIVELES.length}`}
       >
         {NIVELES.map((x, i) => (
           <i key={x} data-lleno={i <= paso} />
         ))}
       </span>
-      {imp && <p className="explicacion">{imp.explicacion}</p>}
+      {imp && (
+        <p className="explicacion" lang={imp.en ? 'en' : 'es'}>
+          {imp.en?.explicacion ?? imp.explicacion}
+        </p>
+      )}
       <details>
-        <summary>Por qué este nivel</summary>
+        <summary>Why this level</summary>
         <ul className="razones">
           {n.razones.map((r) => (
             <li key={r}>{r}</li>
@@ -1203,7 +1209,7 @@ function Gravedad({
 const km = (m: number) =>
   m < 1000
     ? `${m} m`
-    : `${(m / 1000).toLocaleString('es-MX', { maximumFractionDigits: 1 })} km`;
+    : `${(m / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })} km`;
 
 /**
  * Cenotes conocidos dentro y alrededor. El atlas tiene una parte de los
@@ -1214,23 +1220,23 @@ function CenotesCerca({ aviso: a }: { aviso: AvisoBD }) {
   if (!c) return null;
   const n = c.lista.length;
   const donde = c.desdePunto
-    ? `a menos de ${km(c.radioM)} del punto aproximado del proyecto`
-    : `dentro del terreno o a menos de ${km(c.radioM)}`;
+    ? `within ${km(c.radioM)} of the project's approximate location`
+    : `on the site or within ${km(c.radioM)}`;
   return (
     <section className="widget" aria-labelledby="w-cenotes">
-      <h3 id="w-cenotes">Cenotes cerca</h3>
+      <h3 id="w-cenotes">Cenotes nearby</h3>
       <p className="widget-n cenotes-n">
-        {n === 0 ? 'Ninguno conocido' : n === 1 ? '1 cenote' : `${n} cenotes`}
+        {n === 0 ? 'None known' : n === 1 ? '1 cenote' : `${n} cenotes`}
       </p>
       <p>
         {n === 0
-          ? `No hay cenotes registrados ${donde}.`
+          ? `No cenotes recorded ${donde}.`
           : c.dentro
-            ? `${c.dentro === 1 ? 'Uno está' : `${c.dentro} están`} dentro del terreno.`
-            : `Conocidos ${donde}.`}
+            ? `${c.dentro === 1 ? 'One is' : `${c.dentro} are`} on the site.`
+            : `Recorded ${donde}.`}
         {n === 0 &&
           c.masCercano &&
-          ` El más cercano es ${c.masCercano.nombre}, a ${km(c.masCercano.distanciaM)}.`}
+          ` The closest is ${c.masCercano.nombre}, ${km(c.masCercano.distanciaM)} away.`}
       </p>
       {n > 0 && (
         <ul className="clases">
@@ -1238,7 +1244,7 @@ function CenotesCerca({ aviso: a }: { aviso: AvisoBD }) {
             <li key={`${x.nombre}${x.lng}`}>
               <i className="punto-cenote" />
               {x.nombre}
-              <span>{x.distanciaM ? km(x.distanciaM) : 'dentro'}</span>
+              <span>{x.distanciaM ? km(x.distanciaM) : 'on site'}</span>
             </li>
           ))}
         </ul>
@@ -1249,15 +1255,15 @@ function CenotesCerca({ aviso: a }: { aviso: AvisoBD }) {
 
 // Cómo se dice cada clase de WorldCover, y su color en la barra.
 const CLASE: Record<string, { nombre: string; color: string }> = {
-  arboles: { nombre: 'Árboles', color: '#3f7a35' },
-  matorral: { nombre: 'Matorral', color: '#8a9a3c' },
-  pastizal: { nombre: 'Pastizal', color: '#c9c26a' },
-  cultivo: { nombre: 'Cultivo', color: '#e0a526' },
-  construido: { nombre: 'Construcciones', color: '#7d7f86' },
-  suelo_desnudo: { nombre: 'Suelo sin vegetación', color: '#c8a27a' },
-  agua: { nombre: 'Agua', color: '#2b7bb9' },
-  humedal: { nombre: 'Humedal', color: '#4aa3a0' },
-  manglar: { nombre: 'Manglar', color: '#1f6b5a' },
+  arboles: { nombre: 'Trees', color: '#3f7a35' },
+  matorral: { nombre: 'Shrubland', color: '#8a9a3c' },
+  pastizal: { nombre: 'Grassland', color: '#c9c26a' },
+  cultivo: { nombre: 'Cropland', color: '#e0a526' },
+  construido: { nombre: 'Built-up', color: '#7d7f86' },
+  suelo_desnudo: { nombre: 'Bare ground', color: '#c8a27a' },
+  agua: { nombre: 'Water', color: '#2b7bb9' },
+  humedal: { nombre: 'Wetland', color: '#4aa3a0' },
+  manglar: { nombre: 'Mangrove', color: '#1f6b5a' },
 };
 
 function Cobertura({
@@ -1290,7 +1296,7 @@ function Cobertura({
                 <i style={{ background: CLASE[c.clase]?.color }} />
                 {CLASE[c.clase]?.nombre ?? c.clase}
                 <span>
-                  {Math.round((100 * c.hectareas) / t.hectareasMedidas)} %
+                  {Math.round((100 * c.hectareas) / t.hectareasMedidas)}%
                 </span>
               </li>
             ))}
@@ -1299,7 +1305,7 @@ function Cobertura({
     );
   return (
     <section className="widget" aria-labelledby="w-hoy">
-      <h3 id="w-hoy">Qué hay hoy en el terreno</h3>
+      <h3 id="w-hoy">What is on the site today</h3>
       <span className="barra" aria-hidden="true">
         {t.clases.map((c) => (
           <i
@@ -1330,7 +1336,7 @@ function MonteFederal({ entorno: e }: { entorno: Entorno | null }) {
   const estimado = e?.arbolesEstimadosHa;
   return (
     <section className="widget" aria-labelledby="w-arb">
-      <h3 id="w-arb">{declarado ? 'Desmonte' : 'Monte en juego'}</h3>
+      <h3 id="w-arb">{declarado ? 'Clearing' : 'Forest at stake'}</h3>
       <p className="widget-n">
         {declarado
           ? `${ha(declarado)} ha`
@@ -1340,10 +1346,10 @@ function MonteFederal({ entorno: e }: { entorno: Entorno | null }) {
       </p>
       <p className="widget-nota">
         {declarado
-          ? 'Lo declara la gaceta'
+          ? 'Declared in the gazette'
           : estimado != null
-            ? 'Estimación, ver abajo'
-            : 'No se puede estimar'}
+            ? 'Estimate, see below'
+            : "Can't be estimated"}
       </p>
     </section>
   );
@@ -1356,43 +1362,49 @@ function MonteFederal({ entorno: e }: { entorno: Entorno | null }) {
  */
 function Zona({ aviso: a }: { aviso: AvisoBD }) {
   const e = leeJson<Entorno>(a.entorno);
-  const lugar = a.localidad ?? `el centro de ${a.municipio}`;
+  const lugar = a.localidad ?? `the center of ${a.municipio}`;
   if (!e)
     return (
       <section className="widget widget-oscuro" aria-labelledby="w-zona">
-        <h3 id="w-zona">Monte en la zona</h3>
+        <h3 id="w-zona">Forest in the area</h3>
         <p>
-          La gaceta no publica el terreno y el satélite no respondió al medir la
-          zona. Las cifras reales vienen en la Manifestación de Impacto
-          Ambiental.
+          The gazette doesn't publish the site, and the satellite service didn't
+          respond when measuring the area. The real figures are in the
+          Environmental Impact Statement (MIA).
         </p>
       </section>
     );
   return (
     <section className="widget widget-oscuro" aria-labelledby="w-zona">
-      <h3 id="w-zona">Monte en la zona</h3>
+      <h3 id="w-zona">Forest in the area</h3>
       {e.desmonteDeclaradoHa ? (
         <p>
-          La gaceta dice que se pide cambiar el uso de suelo forestal de{' '}
-          <strong>{ha(e.desmonteDeclaradoHa)} ha</strong>
-          {e.vegetacion ? `, con ${e.vegetacion}` : ''}: es monte que se
-          desmontaría.
+          The gazette says the request is to change the use of{' '}
+          <strong>{ha(e.desmonteDeclaradoHa)} ha</strong> of forest land
+          {e.vegetacion ? (
+            <>
+              {' '}
+              (<span lang="es">{e.vegetacion}</span>)
+            </>
+          ) : (
+            ''
+          )}
+          : forest that would be cleared.
         </p>
       ) : e.arbolesEstimadosHa != null && a.superficieM2 ? (
         <p>
-          <strong>Estimación:</strong> en {km(e.radioM)} alrededor de {lugar},
-          el{' '}
-          {Math.round((100 * (e.arbolesEstimadosHa * 10_000)) / a.superficieM2)}{' '}
-          % de lo que no está construido ni es agua es monte (árboles o
-          manglar). Si el predio de {ha(a.superficieM2 / 10_000)} ha se parece a
-          su alrededor, serían unas{' '}
-          <strong>{ha(e.arbolesEstimadosHa)} ha de monte</strong>. La cifra real
-          viene en la Manifestación de Impacto Ambiental.
+          <strong>Estimate:</strong> within {km(e.radioM)} of {lugar},{' '}
+          {Math.round((100 * (e.arbolesEstimadosHa * 10_000)) / a.superficieM2)}
+          % of the land that isn't built-up or water is forest (trees or
+          mangrove). If the {ha(a.superficieM2 / 10_000)} ha site is like its
+          surroundings, that would be about{' '}
+          <strong>{ha(e.arbolesEstimadosHa)} ha of forest</strong>. The real
+          figure is in the Environmental Impact Statement (MIA).
         </p>
       ) : (
         <p>
-          La gaceta no dice la superficie, así que no se puede estimar cuánto
-          monte hay en el predio.
+          The gazette doesn't give the area, so the forest on the site can't be
+          estimated.
         </p>
       )}
       <Cobertura medicion={e} enZona />
@@ -1413,35 +1425,34 @@ function Desmonte({ aviso: a }: { aviso: AvisoBD }) {
       className={hay ? 'widget widget-alerta' : 'widget'}
       aria-labelledby="w-desmonte"
     >
-      <h3 id="w-desmonte">Vigilancia del satélite</h3>
+      <h3 id="w-desmonte">Satellite watch</h3>
       {hay ? (
         <>
-          <p className="widget-n">Posible desmonte</p>
+          <p className="widget-n">Possible clearing</p>
           {al.antes && (
             <p>
-              <strong>{ha(al.antes.hectareas)} ha</strong> con pérdida de
-              vegetación entre el {fechaCorta(al.antes.primera)} y el{' '}
-              {fechaCorta(al.antes.ultima)}, <strong>antes</strong> de que se
-              publicara la solicitud de permiso.
+              <strong>{ha(al.antes.hectareas)} ha</strong> with vegetation loss
+              between {fechaCorta(al.antes.primera)} and{' '}
+              {fechaCorta(al.antes.ultima)}, <strong>before</strong> the permit
+              request was published.
             </p>
           )}
           {al.despues && (
             <p>
-              <strong>{ha(al.despues.hectareas)} ha</strong> con pérdida de
-              vegetación desde el {fechaCorta(al.despues.primera)},{' '}
-              <strong>después</strong> de que se publicó la solicitud de
-              permiso.
+              <strong>{ha(al.despues.hectareas)} ha</strong> with vegetation
+              loss since {fechaCorta(al.despues.primera)},{' '}
+              <strong>after</strong> the permit request was published.
             </p>
           )}
           <p className="tenue">
-            Puede ser una quema, una cosecha o una nube: confírmalo en el lugar
-            antes de denunciar.
+            It could be a burn, a harvest or a cloud: confirm it on the ground
+            before reporting it.
           </p>
         </>
       ) : (
         <p>
-          Sin pérdida de vegetación detectada en el terreno desde el{' '}
-          {fechaCorta(al.desde)}. Última revisión: {fechaCorta(al.consultado)}.
+          No vegetation loss detected on the site since {fechaCorta(al.desde)}.
+          Last checked: {fechaCorta(al.consultado)}.
         </p>
       )}
     </section>
@@ -1462,28 +1473,31 @@ function Participa({ aviso: a, medido }: { aviso: Aviso; medido: boolean }) {
       aria-labelledby="w-participa"
     >
       <h3 id="w-participa">
-        {federal(a) ? 'Pide la consulta pública' : 'Opina sobre el proyecto'}
+        {federal(a)
+          ? 'Request a public consultation'
+          : 'Comment on the project'}
       </h3>
       {federal(a) ? (
         <p>
-          Solo hay consulta si alguien la pide. Entrega tu solicitud por escrito
-          en la Oficina de Semarnat en Mérida antes del{' '}
+          There is only a consultation if someone asks for one. Deliver your
+          written request to Semarnat's office in Mérida by{' '}
           <strong>{fechaLarga(a.fechaLimite)}</strong>.
         </p>
       ) : (
         <p>
-          Revisa la MIA del expediente <strong>{a.expediente}</strong> en la
-          Secretaría de Desarrollo Sustentable ({SDS.direccion}; horario al{' '}
+          Review the Environmental Impact Statement (MIA) for file{' '}
+          <strong>{a.expediente}</strong> at the state's Secretariat of
+          Sustainable Development, SDS ({SDS.direccion}; opening hours at{' '}
           <a href={`tel:+52${SDS.telefono.replace(/\s/g, '')}`}>
             {SDS.telefono}
           </a>
-          ) y entrega tus observaciones por escrito antes del{' '}
+          ), and submit your written comments by{' '}
           <strong>{fechaLarga(a.fechaLimite)}</strong>.
         </p>
       )}
       <details className="participa-panel">
         <summary className="boton boton-plazo">
-          {federal(a) ? 'Escribir mi solicitud' : 'Escribir mis observaciones'}
+          {federal(a) ? 'Write my request' : 'Write my comments'}
         </summary>
         <Escrito aviso={a} />
       </details>
@@ -1492,7 +1506,7 @@ function Participa({ aviso: a, medido }: { aviso: Aviso; medido: boolean }) {
         open={Boolean(al?.antes || al?.despues)}
       >
         <summary className="boton boton-secundario">
-          ¿Ya están desmontando? Denunciar
+          Already being cleared? Report it
         </summary>
         <Denuncia aviso={a} medido={medido} />
       </details>
@@ -1520,7 +1534,10 @@ function useCopiar(texto: string) {
  * marque más lo que escriba con sus palabras.
  */
 function Escrito({ aviso: a }: { aviso: AvisoBD }) {
-  const preguntas = leeJson<Impacto>(a.impacto)?.preguntas ?? [];
+  const imp = leeJson<Impacto>(a.impacto);
+  const preguntas = imp?.preguntas ?? [];
+  // En pantalla, en inglés si se tradujo; en el escrito, siempre en español.
+  const enIngles = imp?.en?.preguntas;
   const [marcadas, setMarcadas] = useState<string[]>([]);
   const [propias, setPropias] = useState('');
   const [firma, setFirma] = useState('');
@@ -1543,21 +1560,22 @@ function Escrito({ aviso: a }: { aviso: AvisoBD }) {
   return (
     <div className="panel">
       <p className="tenue">
-        Kanan Lu'um arma el escrito; tú lo imprimes, lo firmas y lo entregas.
+        Kanan Lu'um drafts the letter in Spanish, as the authorities require;
+        you print it, sign it and deliver it.
       </p>
       <label className="campo">
-        Lo que te preocupa, con tus palabras
+        What worries you, in your own words
         <textarea
           rows={4}
           value={propias}
           onChange={(e) => setPropias(e.target.value)}
-          placeholder="Por ejemplo: el terreno está junto al pozo de agua del pueblo."
+          placeholder="For example: the site is next to the town's water well."
         />
       </label>
       {preguntas.length > 0 && (
         <fieldset className="campo">
-          <legend>Preguntas para la MIA (opcional)</legend>
-          {preguntas.map((p) => (
+          <legend>Questions for the MIA (optional)</legend>
+          {preguntas.map((p, i) => (
             <label key={p.pregunta} className="reserva">
               <input
                 type="checkbox"
@@ -1571,9 +1589,13 @@ function Escrito({ aviso: a }: { aviso: AvisoBD }) {
                 }
               />
               <span>
-                {p.pregunta}
+                <span lang={enIngles ? 'en' : 'es'}>
+                  {enIngles?.[i] ?? p.pregunta}
+                </span>
                 {!federal(a) && (
-                  <span className="tenue">Búscalo en: {p.dondeBuscar}</span>
+                  <span className="tenue">
+                    Look for it in: {PARTE_EN[p.dondeBuscar] ?? p.dondeBuscar}
+                  </span>
                 )}
               </span>
             </label>
@@ -1581,7 +1603,7 @@ function Escrito({ aviso: a }: { aviso: AvisoBD }) {
         </fieldset>
       )}
       <label className="campo">
-        Tu nombre
+        Your name
         <input
           type="text"
           autoComplete="name"
@@ -1590,10 +1612,10 @@ function Escrito({ aviso: a }: { aviso: AvisoBD }) {
         />
       </label>
       <button type="button" className="boton" onClick={copiar}>
-        {copiado ? 'Escrito copiado' : 'Copiar el escrito'}
+        {copiado ? 'Letter copied' : 'Copy the letter'}
       </button>
       <details className="denuncia-texto">
-        <summary>Ver el escrito</summary>
+        <summary>See the letter</summary>
         <pre translate="no">{texto}</pre>
       </details>
     </div>
@@ -1628,9 +1650,10 @@ function Denuncia({ aviso: a, medido }: { aviso: AvisoBD; medido: boolean }) {
   return (
     <div className="panel">
       <p className="tenue">
-        Si ves maquinaria, monte tumbado o construcción, denúncialo ante
-        Profepa. El texto ya trae los datos del proyecto: agrega lo que viste,
-        tus datos y fotos si tienes.
+        If you see machinery, cut-down forest or construction, report it to
+        Profepa, the federal environmental enforcement agency. The complaint is
+        already written in Spanish with the project's details: add what you saw,
+        your contact details and photos if you have them.
       </p>
       <label className="reserva">
         <input
@@ -1638,16 +1661,16 @@ function Denuncia({ aviso: a, medido }: { aviso: AvisoBD; medido: boolean }) {
           checked={reserva}
           onChange={(e) => setReserva(e.target.checked)}
         />
-        Pedir que mi nombre se guarde en reserva
+        Ask for my name to be kept confidential
       </label>
       <a className="boton" href={ligaCorreo(texto)}>
-        Escribir el correo a Profepa
+        Write the email to Profepa
       </a>
       <button type="button" className="boton boton-secundario" onClick={copiar}>
-        {copiado ? 'Texto copiado' : 'Copiar el texto'}
+        {copiado ? 'Text copied' : 'Copy the text'}
       </button>
       <details className="denuncia-texto">
-        <summary>Ver el texto</summary>
+        <summary>See the text</summary>
         <pre translate="no">{texto}</pre>
       </details>
     </div>
@@ -1680,8 +1703,8 @@ function Cercanos({
     <section className="widget" aria-labelledby="w-cerca">
       <h3 id="w-cerca">
         {cerca.length === 1
-          ? `Otro proyecto a menos de ${RADIO_KM} km`
-          : `Otros ${cerca.length} proyectos a menos de ${RADIO_KM} km`}
+          ? `Another project within ${RADIO_KM} km`
+          : `${cerca.length} other projects within ${RADIO_KM} km`}
       </h3>
       <ul className="cercanos">
         {cerca.map(({ b, km }) => (
@@ -1692,7 +1715,7 @@ function Cercanos({
                 <span className="tenue">{lugar(b)}</span>
               </span>
               <span className="chip">
-                {km.toLocaleString('es-MX', { maximumFractionDigits: 1 })} km
+                {km.toLocaleString('en-US', { maximumFractionDigits: 1 })} km
               </span>
             </button>
           </li>
@@ -1730,10 +1753,28 @@ function nombreCorto(a: AvisoBD) {
   return n;
 }
 
+/** El tipo de proyecto en inglés, para la interfaz (los escritos van en español). */
+const tipo = (a: AvisoBD) => capital(tipoEnIngles(a.tipoProyecto));
+
 const titulo = (a: AvisoBD) => {
-  const tipo = capital(a.tipoProyecto ?? 'Proyecto');
   const n = nombreCorto(a);
-  return n ? `${tipo} «${n}»` : tipo;
+  return n ? `${tipo(a)} “${n}”` : tipo(a);
+};
+
+const NIVEL_EN: Record<(typeof NIVELES)[number], string> = {
+  bajo: 'low',
+  medio: 'medium',
+  alto: 'high',
+  'muy alto': 'very high',
+};
+
+// Las partes de la MIA, como las nombra la IA (en español).
+const PARTE_EN: Record<string, string> = {
+  'Descripción del proyecto': 'Project description',
+  'Descripción del sitio y su entorno': 'Site and surroundings',
+  'Impactos identificados': 'Identified impacts',
+  'Medidas de prevención y mitigación': 'Prevention and mitigation measures',
+  'Programa de vigilancia ambiental': 'Environmental monitoring program',
 };
 
 const lugar = (a: AvisoBD) =>
@@ -1743,10 +1784,10 @@ function ligaWhatsApp(a: Aviso) {
   const liga = `${location.origin}/?aviso=${encodeURIComponent(a.expediente)}`;
   const plazo =
     a.urgencia === 'cerrado'
-      ? `La consulta cerró el ${fechaLarga(a.fechaLimite)}.`
+      ? `The consultation closed on ${fechaLarga(a.fechaLimite)}.`
       : federal(a)
-        ? `Es un proyecto federal: hay hasta el ${fechaLarga(a.fechaLimite)} para pedir por escrito a la Semarnat una consulta pública.`
-        : `Hay hasta el ${fechaLarga(a.fechaLimite)} para revisarlo en persona en la Secretaría de Desarrollo Sustentable (${SDS.direccion}).`;
-  const texto = `Proyecto en consulta pública ambiental en ${lugar(a)}: ${titulo(a)}. ${plazo}\n\nDetalles y aviso oficial en Kanan Lu'um: ${liga}`;
+        ? `It is a federal project: there is until ${fechaLarga(a.fechaLimite)} to ask Semarnat in writing for a public consultation.`
+        : `It can be reviewed in person until ${fechaLarga(a.fechaLimite)} at the Secretariat of Sustainable Development (${SDS.direccion}).`;
+  const texto = `Project under public environmental consultation in ${lugar(a)}: ${titulo(a)}. ${plazo}\n\nDetails and the official notice on Kanan Lu'um: ${liga}`;
   return `https://wa.me/?text=${encodeURIComponent(texto)}`;
 }

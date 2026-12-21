@@ -13,9 +13,11 @@ import type { Cenotes } from './cenotes';
 import type { Entorno, Terreno } from './terreno';
 
 type Ficha = {
+  /** El tipo en inglés, para la interfaz. */
+  en: string;
   /** Cuánto pesa el tipo de proyecto por sí solo: 0, 1 o 2 puntos. */
   peso: 0 | 1 | 2;
-  /** La razón del peso, para la ficha. */
+  /** La razón del peso, para la ficha (en inglés, como la interfaz). */
   porque: string;
   /** Impactos conocidos de este tipo de proyecto en Yucatán, para la IA. */
   hechos: string[];
@@ -29,8 +31,9 @@ const ACUIFERO =
 
 export const FICHAS: Record<string, Ficha> = {
   'granja porcícola': {
+    en: 'pig farm',
     peso: 2,
-    porque: 'Las granjas de cerdos producen mucho excremento y agua sucia.',
+    porque: 'Pig farms produce large amounts of manure and dirty water.',
     hechos: [
       'Miles de cerdos producen excremento y orina todos los días; se lava con agua y esa agua sucia se guarda en lagunas o biodigestores.',
       ACUIFERO,
@@ -39,9 +42,9 @@ export const FICHAS: Record<string, Ficha> = {
     ],
   },
   'granja avícola': {
+    en: 'poultry farm',
     peso: 1,
-    porque:
-      'Las granjas de aves generan excremento (gallinaza), olores y moscas.',
+    porque: 'Poultry farms produce manure, smells and flies.',
     hechos: [
       'Decenas de miles de aves producen gallinaza; si se amontona o se tira sin control, contamina el suelo y el agua.',
       ACUIFERO,
@@ -49,8 +52,9 @@ export const FICHAS: Record<string, Ficha> = {
     ],
   },
   'banco de material': {
+    en: 'quarry',
     peso: 2,
-    porque: 'Un banco de material quita el monte y la roca para siempre.',
+    porque: 'A quarry removes the forest and the rock for good.',
     hechos: [
       'Se quita toda la vegetación y el suelo, y se excava la roca: el terreno no vuelve a ser monte.',
       'Excavar acerca la superficie al agua del subsuelo y la deja más expuesta a la contaminación.',
@@ -59,17 +63,19 @@ export const FICHAS: Record<string, Ficha> = {
     ],
   },
   'planta industrial': {
+    en: 'industrial plant',
     peso: 2,
-    porque:
-      'Una planta industrial puede generar residuos y aguas contaminadas.',
+    porque: 'An industrial plant can produce waste and polluted water.',
     hechos: [
       'Según lo que produzca, puede generar aguas residuales, residuos peligrosos, humo o ruido.',
       ACUIFERO,
     ],
   },
   fraccionamiento: {
+    en: 'housing development',
     peso: 1,
-    porque: 'Un fraccionamiento desmonta y cubre el suelo con casas y calles.',
+    porque:
+      'A housing development clears the land and covers it with houses and streets.',
     hechos: [
       'Se desmonta el terreno para lotes, casas y calles.',
       'En muchas zonas de Yucatán no hay drenaje: las aguas negras de cada casa van a fosas o biodigestores que, mal hechos, filtran al subsuelo.',
@@ -78,8 +84,9 @@ export const FICHAS: Record<string, Ficha> = {
     ],
   },
   'plaza comercial': {
+    en: 'shopping center',
     peso: 1,
-    porque: 'Una plaza cubre el suelo con pavimento y genera aguas residuales.',
+    porque: 'A shopping center paves over the land and produces wastewater.',
     hechos: [
       'Se desmonta y se pavimenta: la lluvia ya no se filtra donde caía y se junta en otros lados.',
       'Aguas residuales de locales y sanitarios, y basura.',
@@ -88,8 +95,9 @@ export const FICHAS: Record<string, Ficha> = {
     ],
   },
   'tienda de autoservicio': {
+    en: 'supermarket',
     peso: 0,
-    porque: 'Una tienda ocupa poco terreno comparada con otros proyectos.',
+    porque: 'A store takes up little land compared with other projects.',
     hechos: [
       'Se desmonta y se pavimenta el terreno del edificio y el estacionamiento.',
       'Aguas residuales, basura y tráfico.',
@@ -97,8 +105,9 @@ export const FICHAS: Record<string, Ficha> = {
     ],
   },
   hotel: {
+    en: 'hotel',
     peso: 1,
-    porque: 'Un hotel usa mucha agua y genera aguas residuales.',
+    porque: 'A hotel uses a lot of water and produces wastewater.',
     hechos: [
       'Usa mucha agua y genera aguas residuales que hay que tratar.',
       'En la costa puede afectar dunas, manglares y playas donde anidan tortugas.',
@@ -106,16 +115,18 @@ export const FICHAS: Record<string, Ficha> = {
     ],
   },
   gasolinera: {
+    en: 'gas station',
     peso: 1,
-    porque: 'Una gasolinera guarda combustible bajo tierra.',
+    porque: 'A gas station stores fuel underground.',
     hechos: [
       'Los tanques de combustible van enterrados: una fuga contamina el agua del subsuelo por años.',
       ACUIFERO,
     ],
   },
   'parque solar': {
+    en: 'solar farm',
     peso: 1,
-    porque: 'Un parque solar desmonta superficies muy grandes.',
+    porque: 'A solar farm clears very large areas.',
     hechos: [
       'Para instalar los paneles se quita la vegetación de todo el terreno, muchas veces cientos de hectáreas de monte.',
       'Sin vegetación, la lluvia arrastra el suelo y la fauna pierde su refugio y sus pasos.',
@@ -123,8 +134,9 @@ export const FICHAS: Record<string, Ficha> = {
     ],
   },
   infraestructura: {
+    en: 'infrastructure',
     peso: 1,
-    porque: 'Las obras de infraestructura abren y cubren terreno con concreto.',
+    porque: 'Infrastructure works open up land and cover it with concrete.',
     hechos: [
       'Carreteras, vías, puertos y urbanizaciones desmontan una franja o un terreno completo y cambian por dónde corre el agua de lluvia.',
       'Las vías largas parten el monte en pedazos: la fauna ya no puede cruzar de un lado al otro.',
@@ -132,8 +144,9 @@ export const FICHAS: Record<string, Ficha> = {
     ],
   },
   'desarrollo costero': {
+    en: 'coastal development',
     peso: 1,
-    porque: 'Construir en la costa afecta la duna, el manglar y la playa.',
+    porque: 'Building on the coast harms the dunes, mangroves and beach.',
     hechos: [
       'La duna costera y su vegetación frenan la erosión y protegen a los pueblos de las marejadas y los huracanes; construir sobre ella la debilita.',
       'Detrás de la costa de Yucatán hay ciénagas y manglares, protegidos por ley.',
@@ -142,14 +155,19 @@ export const FICHAS: Record<string, Ficha> = {
     ],
   },
   otro: {
+    en: 'project',
     peso: 1,
-    porque: 'No se sabe bien qué tipo de proyecto es.',
+    porque: "It isn't clear what type of project this is.",
     hechos: [ACUIFERO],
   },
 };
 
 export const fichaDe = (tipo?: string | null) =>
   FICHAS[tipo?.trim().toLowerCase() ?? ''] ?? FICHAS.otro;
+
+/** El tipo de proyecto en inglés; uno que no está en FICHAS, tal cual. */
+export const tipoEnIngles = (tipo?: string | null) =>
+  FICHAS[tipo?.trim().toLowerCase() ?? '']?.en ?? tipo ?? 'project';
 
 export const NIVELES = ['bajo', 'medio', 'alto', 'muy alto'] as const;
 export type Nivel = (typeof NIVELES)[number];
@@ -181,10 +199,10 @@ export function nivelDeImpacto(a: {
   const ha = (a.superficieM2 ?? 0) / 10_000;
   if (ha >= 50) {
     puntos += 2;
-    razones.push(`Es un terreno muy grande: ${haTxt(ha)} hectáreas.`);
+    razones.push(`It is a very large site: ${haTxt(ha)} hectares.`);
   } else if (ha >= 10) {
     puntos += 1;
-    razones.push(`Es un terreno grande: ${haTxt(ha)} hectáreas.`);
+    razones.push(`It is a large site: ${haTxt(ha)} hectares.`);
   }
 
   const t = a.terreno;
@@ -193,12 +211,12 @@ export function nivelDeImpacto(a: {
     if (enJuego >= 30) {
       puntos += 2;
       razones.push(
-        `Hay mucho monte en juego: ${haTxt(enJuego)} ha de árboles dentro y alrededor.`,
+        `A lot of forest is at stake: ${haTxt(enJuego)} ha of trees on and around the site.`,
       );
     } else if (enJuego >= 5) {
       puntos += 1;
       razones.push(
-        `Hay monte en juego: ${haTxt(enJuego)} ha de árboles dentro y alrededor.`,
+        `Forest is at stake: ${haTxt(enJuego)} ha of trees on and around the site.`,
       );
     }
     const sensibles = t.clases.filter(
@@ -207,7 +225,7 @@ export function nivelDeImpacto(a: {
     if (sensibles.length) {
       puntos += 2;
       razones.push(
-        'El satélite ve manglar o humedal en el terreno, zonas protegidas por ley.',
+        'The satellite sees mangrove or wetland on the site, areas protected by law.',
       );
     }
   } else if (a.entorno) {
@@ -218,7 +236,7 @@ export function nivelDeImpacto(a: {
     if (d >= 5) {
       puntos += d >= 30 ? 2 : 1;
       razones.push(
-        `La gaceta dice que se pide desmontar ${haTxt(d)} ha${e.vegetacion ? ` de ${e.vegetacion}` : ''}.`,
+        `The gazette says the request is to clear ${haTxt(d)} ha${e.vegetacion ? ` of ${e.vegetacion}` : ''}.`,
       );
     }
     // Al menos 2 % de la zona: unos cuantos cuadros sueltos son ruido.
@@ -228,15 +246,15 @@ export function nivelDeImpacto(a: {
     if (sensible / e.hectareasMedidas >= 0.02) {
       puntos += 1;
       razones.push(
-        `El satélite ve manglar o humedal a menos de ${e.radioM / 1000} km del punto aproximado.`,
+        `The satellite sees mangrove or wetland within ${e.radioM / 1000} km of the approximate location.`,
       );
     }
     razones.push(
-      'El terreno exacto no se publica: el nivel toma el tipo, el tamaño y lo que dice la gaceta.',
+      'The exact site is not published: the level uses the type, the size and what the gazette says.',
     );
   } else {
     razones.push(
-      'No se pudo medir el terreno: el nivel solo toma en cuenta el tipo y el tamaño.',
+      "The site couldn't be measured: the level only uses the type and the size.",
     );
   }
 
@@ -247,15 +265,15 @@ export function nivelDeImpacto(a: {
     puntos += 2;
     razones.push(
       c.dentro === 1
-        ? 'Hay un cenote conocido dentro del terreno.'
-        : `Hay ${c.dentro} cenotes conocidos dentro del terreno.`,
+        ? 'There is a known cenote on the site.'
+        : `There are ${c.dentro} known cenotes on the site.`,
     );
   } else if (c?.cerca) {
     puntos += 1;
     razones.push(
       c.cerca === 1
-        ? `Hay un cenote conocido a menos de ${c.radioM / 1000} km del terreno.`
-        : `Hay ${c.cerca} cenotes conocidos a menos de ${c.radioM / 1000} km del terreno.`,
+        ? `There is a known cenote within ${c.radioM / 1000} km of the site.`
+        : `There are ${c.cerca} known cenotes within ${c.radioM / 1000} km of the site.`,
     );
   }
 
@@ -283,7 +301,39 @@ export type Impacto = {
   explicacion: string;
   preguntas: { pregunta: string; dondeBuscar: (typeof PARTES_MIA)[number] }[];
   modelo: string;
+  /**
+   * Lo mismo en inglés, para la interfaz; las preguntas en el mismo orden.
+   * Los escritos usan siempre las de español. Falta si la traducción falló.
+   */
+  en?: { explicacion: string; preguntas: string[] };
 };
+
+export const INSTRUCCIONES_TRADUCCION = `Translate this JSON from Mexican Spanish to plain, simple English for people with no technical background.
+
+Return ONLY a JSON object with exactly the same shape: {"explicacion": "...", "preguntas": ["...", ...]}, with the same number of questions in the same order. No explanations, no code blocks.
+
+Keep proper names as they are (places, cenotes, companies, project names). Keep the acronym MIA (Environmental Impact Statement). Keep every number and unit exactly as written. Do not add or remove information.`;
+
+/** Valida la traducción; lanza si no corresponde al original. */
+export function validaTraduccion(
+  crudo: string,
+  original: Impacto,
+): NonNullable<Impacto['en']> {
+  const json = crudo.slice(crudo.indexOf('{'), crudo.lastIndexOf('}') + 1);
+  const r = JSON.parse(json || 'null') as Partial<Impacto['en']> | null;
+  if (
+    typeof r?.explicacion !== 'string' ||
+    !r.explicacion.trim() ||
+    !Array.isArray(r.preguntas) ||
+    r.preguntas.length !== original.preguntas.length ||
+    r.preguntas.some((p) => typeof p !== 'string' || !p.trim())
+  )
+    throw new Error(`Traducción inválida:\n${crudo}`);
+  return {
+    explicacion: r.explicacion.trim(),
+    preguntas: r.preguntas.map((p) => p.trim()),
+  };
+}
 
 export const INSTRUCCIONES_IMPACTO = `Eres un asistente que ayuda a vecinos de Yucatán a entender un proyecto que entra a consulta pública de impacto ambiental.
 

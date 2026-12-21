@@ -1,8 +1,8 @@
 {
   "name": "Kanan Lu'um",
   "short_name": "Kanan Lu'um",
-  "description": "Proyectos en consulta pública ambiental en Yucatán, con cuenta regresiva.",
-  "lang": "es",
+  "description": "Projects under public environmental consultation in Yucatán, with a countdown.",
+  "lang": "en",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#e4e5e0",

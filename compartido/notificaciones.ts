@@ -4,6 +4,8 @@
  * para saber que los mensajes vienen de Kanan Lu'um. La privada está cifrada
  * en Parameter Store (/kanan/VAPID_PRIVADA) y solo la lee la ingesta.
  */
+import { tipoEnIngles } from './impacto';
+
 export const VAPID_PUBLICA =
   'BBUoh_hJLK9uzvq3Qyw4K9RtF7OUp0ysn2l1KNAU9Q1y4ymUOvJpqQtW46C06NlbIzeCBuT27T0ny8SFoBcazag';
 
@@ -23,7 +25,7 @@ export const claveMunicipio = (m: string) =>
     .trim();
 
 const fechaCorta = (iso: string) =>
-  new Date(`${iso}T12:00:00`).toLocaleDateString('es-MX', {
+  new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', {
     day: 'numeric',
     month: 'long',
   });
@@ -39,15 +41,14 @@ export function mensajeDe(a: {
   fechaLimite: string;
   fuente?: string | null;
 }): Mensaje {
-  const tipo = a.tipoProyecto
-    ? a.tipoProyecto.charAt(0).toUpperCase() + a.tipoProyecto.slice(1)
-    : 'Proyecto';
-  const nombre = a.nombreProyecto ? `${tipo} «${a.nombreProyecto}»` : tipo;
+  const en = tipoEnIngles(a.tipoProyecto);
+  const tipo = en.charAt(0).toUpperCase() + en.slice(1);
+  const nombre = a.nombreProyecto ? `${tipo} “${a.nombreProyecto}”` : tipo;
   const accion =
-    a.fuente === 'gaceta_semarnat' ? 'pedir la consulta' : 'opinar';
+    a.fuente === 'gaceta_semarnat' ? 'request a consultation' : 'comment';
   return {
-    titulo: `Nuevo proyecto en consulta en ${a.municipio}`,
-    cuerpo: `${nombre}. Tienes hasta el ${fechaCorta(a.fechaLimite)} para ${accion}.`,
+    titulo: `New project under consultation in ${a.municipio}`,
+    cuerpo: `${nombre}. You have until ${fechaCorta(a.fechaLimite)} to ${accion}.`,
     url: `${SITIO}/?aviso=${encodeURIComponent(a.expediente)}`,
   };
 }

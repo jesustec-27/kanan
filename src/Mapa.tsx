@@ -212,7 +212,7 @@ export default function Mapa({
         source: 'zona',
         layout: {
           'symbol-placement': 'line',
-          'text-field': 'Tamaño del predio, lugar aproximado',
+          'text-field': 'Site size, approximate location',
           'text-size': 13,
         },
         paint: {
@@ -483,11 +483,11 @@ export default function Mapa({
         ref={contenedor}
         className="mapa"
         role="region"
-        aria-label="Mapa de los proyectos. La misma información está en la lista."
+        aria-label="Map of the projects. The list has the same information."
       />
       {fallo && (
         <p className="mapa-aviso" role="status">
-          No se pudo cargar el mapa. La lista tiene la misma información.
+          The map couldn't load. The list has the same information.
         </p>
       )}
     </div>

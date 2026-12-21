@@ -37,7 +37,7 @@ export default function Terreno({
   if (fallo)
     return (
       <p className="terreno-aviso">
-        No se pudo cargar la imagen de satélite del terreno.
+        Couldn't load the satellite image of the site.
       </p>
     );
   const url = (archivo: 'map' | 'map@2x') =>
@@ -60,16 +60,16 @@ export default function Terreno({
         height={ALTO}
         alt={
           orilla
-            ? `Imagen de satélite del terreno del proyecto en ${descripcionLugar}, marcado con una línea amarilla.`
-            : `Imagen de satélite de la zona aproximada del proyecto en ${descripcionLugar}.`
+            ? `Satellite image of the project site in ${descripcionLugar}, outlined in yellow.`
+            : `Satellite image of the project's approximate area in ${descripcionLugar}.`
         }
         onError={() => setFallo(true)}
       />
       <figcaption>
         {orilla
-          ? 'En amarillo, el terreno según las coordenadas del aviso.'
-          : 'Zona aproximada: las coordenadas del aviso no se leyeron bien y el terreno no se dibuja. El punto amarillo es el centro estimado.'}{' '}
-        La imagen de satélite puede tener meses o años.
+          ? "In yellow, the site according to the notice's coordinates."
+          : "Approximate area: the notice's coordinates weren't read correctly, so the site isn't drawn. The yellow dot is the estimated center."}{' '}
+        Satellite images can be months or years old.
       </figcaption>
     </figure>
   );
