@@ -101,8 +101,8 @@ Reglas de lectura: cualquiera puede leer todos los avisos sin iniciar sesión, t
 1. **Usa el skill `aws-amplify`** para todo lo de Amplify. Si no lo encuentras, detente y avísame.
 2. **Pregunta antes de** crear recursos de AWS que cuesten dinero fuera del plan gratuito, borrar recursos o tocar la configuración de facturación.
 3. **Nunca subas secretos al repo** (llaves, `.env`, `.secrets/`, `amplify.local.json`). Revisa `.gitignore`.
-4. Textos de la interfaz **en español**, claros y cortos. Accesible: contraste suficiente, botones grandes en celular.
-5. **No inventes datos.** Cada aviso muestra siempre la liga al PDF original y su página, y la leyenda "Información extraída automáticamente; verifica en el documento oficial".
+4. Textos de la interfaz **en inglés** (decisión del 21 dic: el jurado tiene que entender lo que ve), claros y cortos; la versión en español va después del concurso. Los escritos para las autoridades (observaciones, solicitud, denuncia) siempre en español. Accesible: contraste suficiente, botones grandes en celular.
+5. **No inventes datos.** Cada aviso muestra siempre la liga al PDF original y su página, y la leyenda "Automatically extracted; check the official document" (en español: "Información extraída automáticamente; verifica en el documento oficial").
 6. Kanan solo publica lo que ya es público en el Diario Oficial. Sin datos personales adicionales.
 7. Maneja errores visibles: PDF inexistente, OCR vacío, respuesta inválida de Bedrock, sin conexión.
 8. Commits pequeños y descriptivos, en español. Explícame en pocas palabras qué hiciste y por qué al terminar cada tarea.

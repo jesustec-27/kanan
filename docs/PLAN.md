@@ -141,6 +141,8 @@ Meta: entregar el 14 de enero con la app estable.
 
 - [ ] Congelar funciones el 11 de enero; solo corregir errores.
 - [x] README completo (ver sección de entregables). **Hecho el 20 dic, en inglés para el jurado**, con capturas reales del sitio publicado (`docs/capturas/`). Licencia MIT.
+- [x] **Decisión del 21 dic: la interfaz, en inglés.** El jurado tiene que entender lo que ve desde que entra. Los escritos a las autoridades siguen en español. La explicación y las preguntas de la IA se redactan en español y Bedrock (Nova Lite) las traduce al inglés en la ingesta (`impacto.en`); los avisos que ya estaban se tradujeron con `{"traducirImpacto":true}`. Capturas del README tomadas otra vez.
+- [ ] Versión en español de la interfaz, con selector de idioma (después del concurso).
 - [ ] Grabar el video de menos de 3 minutos.
 - [ ] Escribir el artículo de más de 500 palabras.
 - [ ] Revisar que la app funcione en celular y computadora, sin sesión iniciada.

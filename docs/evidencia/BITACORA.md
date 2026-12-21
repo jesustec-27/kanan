@@ -236,3 +236,13 @@ Para jueces que no hablan español: arreglos para que el traductor de Chrome no
 tumbe la app ni congele textos, y para que el filtro y las notificaciones usen
 el nombre real del municipio. Detalle en `docs/arquitectura.md`. No tocó
 Amplify; no se usó el skill.
+
+## 2026-12-21 · Interfaz en inglés para el jurado
+
+Todos los textos de la app (`src/`), el título, el manifiesto, las razones del nivel de
+impacto y el texto de las notificaciones pasan a inglés. Los escritos para la SDS,
+Semarnat y Profepa siguen en español. La explicación y las preguntas de la IA se traducen
+al inglés con Bedrock (Nova Lite) en la ingesta y se guardan en `impacto.en`, en la misma
+columna JSON (sin migración); modo `{"traducirImpacto":true}` para los avisos que ya
+estaban. README actualizado con capturas nuevas. No tocó la configuración de Amplify; no
+se usó el skill.

@@ -9,8 +9,10 @@ deadline runs out.**
 **Live app:** <https://kanan-luum.amplify.app> · **Category:** `#social-good` ·
 Built for the _Amplify Your Ideas_ competition (AWS Builder Center).
 
-The app's interface is in Spanish, the language of the people it serves. This README is
-in English for the judges; Spanish terms are explained the first time they appear.
+The interface is in English for the competition demo, so the judges can follow
+everything on screen. A Spanish version, the language of the people it serves, is planned
+next. The letters the app drafts for the authorities are already in Spanish, because that
+is what the authorities accept. Spanish terms are explained the first time they appear.
 
 ![Kanan Lu'um on desktop: satellite map of Yucatán with every project under consultation, colored by days left](docs/capturas/mapa.webp)
 
@@ -49,17 +51,17 @@ Every morning at 7:00 (Mérida time) Kanan Lu'um reads the official gazette and 
 gazette, extracts every consultation notice with AI, and puts each project on a map with
 a business-day countdown. Then it helps people act.
 
-|                            |                                                                                                                                                                                                                                                                                                                                                                                                      |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **See it**                 | A map and list of every project under consultation, colored by days left (3+ days, 2 days, last day, closed). Search by name, file number, company or place; filter by municipality.                                                                                                                                                                                                                 |
-| **Understand it**          | Each project's page (_ficha_) shows the deadline, the land the project covers and **how many hectares of trees are on it today**, measured from satellite data, plus nearby cenotes (the sinkholes that connect to Yucatán's only source of drinking water).                                                                                                                                         |
-| **See what could be lost** | On desktop, the project's land is drawn in 3D with the trees standing inside. The **"Si se desmonta"** ("if it is cleared") toggle removes them and shows the bare land plus the forest edge that would be affected. It is labeled as a scenario, not a prediction.                                                                                                                                  |
-| **Know how serious it is** | An impact level (low, medium, high, very high) computed with **fixed, visible rules** (project type, size, trees, mangroves and wetlands, cenotes), and a plain-language explanation and questions to ask about the MIA, written by Amazon Bedrock.                                                                                                                                                  |
-| **Act**                    | One block at the top of each project page: what to submit, where and by when. **"Escribir mis observaciones"** builds the written comments for the SDS; for federal projects, **"Escribir mi solicitud"** builds the formal request for a public consultation to Semarnat. The person adds their own words, ticks the AI-suggested questions they want, copies the letter, signs it and delivers it. |
-| **Report clearing**        | If satellite deforestation alerts show the land is already being cleared, the page says so, and **"Denunciar"** opens a ready-to-send complaint to Profepa (the federal environmental enforcement agency), with an option to ask for the reporter's identity to be kept confidential.                                                                                                                |
-| **Share it**               | "Compartir por WhatsApp" sends a ready-made message with a direct link to the project page, for the town's or ejido's WhatsApp groups.                                                                                                                                                                                                                                                               |
-| **Get notified**           | "Avisarme de proyectos nuevos": pick any of Yucatán's 106 municipalities and receive a **browser notification** when a new project there enters consultation. No account, no email, no personal data.                                                                                                                                                                                                |
-| **Works offline**          | The last list is kept on the phone and shown, with its date, when there is no connection.                                                                                                                                                                                                                                                                                                            |
+|                            |                                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **See it**                 | A map and list of every project under consultation, colored by days left (3+ days, 2 days, last day, closed). Search by name, file number, company or place; filter by municipality.                                                                                                                                                                                                                |
+| **Understand it**          | Each project's page (_ficha_) shows the deadline, the land the project covers and **how many hectares of trees are on it today**, measured from satellite data, plus nearby cenotes (the sinkholes that connect to Yucatán's only source of drinking water).                                                                                                                                        |
+| **See what could be lost** | On desktop, the project's land is drawn in 3D with the trees standing inside. The **"If it is cleared"** toggle removes them and shows the bare land plus the forest edge that would be affected. It is labeled as a scenario, not a prediction.                                                                                                                                                    |
+| **Know how serious it is** | An impact level (low, medium, high, very high) computed with **fixed, visible rules** (project type, size, trees, mangroves and wetlands, cenotes), and a plain-language explanation and questions to ask about the MIA, written by Amazon Bedrock.                                                                                                                                                 |
+| **Act**                    | One block at the top of each project page: what to submit, where and by when. **"Write my comments"** builds the written comments for the SDS; for federal projects, **"Write my request"** builds the formal request for a public consultation to Semarnat. The person adds their own words, ticks the AI-suggested questions they want, copies the letter (in Spanish), signs it and delivers it. |
+| **Report clearing**        | If satellite deforestation alerts show the land is already being cleared, the page says so, and **"Report it"** opens a ready-to-send complaint to Profepa (the federal environmental enforcement agency), with an option to ask for the reporter's identity to be kept confidential.                                                                                                               |
+| **Share it**               | "Share on WhatsApp" sends a ready-made message with a direct link to the project page, for the town's or ejido's WhatsApp groups.                                                                                                                                                                                                                                                                   |
+| **Get notified**           | "Notify me of new projects": pick any of Yucatán's 106 municipalities and receive a **browser notification** when a new project there enters consultation. No account, no email, no personal data.                                                                                                                                                                                                  |
+| **Works offline**          | The last list is kept on the phone and shown, with its date, when there is no connection.                                                                                                                                                                                                                                                                                                           |
 
 | Today                                                                                                             | If it is cleared                                                                                                                                  |
 | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -76,7 +78,8 @@ paperwork, who lives on WhatsApp. That is why:
 - Nobody has to sign up or log in to anything.
 - Everything fits a phone first; buttons are big; contrast meets WCAG AA; motion
   respects `prefers-reduced-motion`; everything on the map is also in the list as text.
-- The language is plain Spanish, with legal terms explained.
+- The language is plain, with legal terms explained. It is English for the demo; the
+  Spanish version comes next.
 - The most important action, writing the comment or the consultation request, is done
   for them, and they only add what they know about their land.
 
@@ -98,7 +101,7 @@ Every morning, 7:00 in Mérida (13:00 UTC), on its own:
   │ 3. Amazon Bedrock (Nova Micro) → JSON: type, municipality, file number, UTM…   │
   │ 4. Repair OCR'd coordinates, compute the business-day deadline                 │
   │ 5. Measure the land: ESA WorldCover (trees), Cenote Atlas, GFW clearing alerts │
-  │ 6. Impact level (fixed rules) + plain explanation (Bedrock, Nova Lite)         │
+  │ 6. Impact level (fixed rules) + plain explanation, ES and EN (Nova Lite)       │
   │ 7. Save to Amplify Gen 3 (Postgres)  →  browser notification if it is new      │
   └────────────────────────────────────────────────────────────────────────────────┘
                                      │
@@ -111,7 +114,7 @@ Every morning, 7:00 in Mérida (13:00 UTC), on its own:
         Person  ◄───────────────────────────────────────────────┘
           │
           ▼
-  "Compartir por WhatsApp" → the town's groups
+  "Share on WhatsApp" → the town's groups
 ```
 
 ### The daily ingestion, step by step
@@ -160,7 +163,7 @@ approximate location.
 | **AWS Amplify Gen 3**                   | Hosting (`production` and `preview` environments, deploy on every push to `main`), managed **Postgres** backend with row-level security, Data API. Free Basic plan.            |
 | **AWS Lambda + Amazon EventBridge**     | The daily ingestion (7:00 Mérida). Lives outside Amplify because Gen 3 has no scheduled jobs and cuts server code at 60 s; the ingestion takes minutes.                        |
 | **Amazon Textract**                     | OCR of the scanned notice pages (`DetectDocumentText`, synchronous, PDF bytes).                                                                                                |
-| **Amazon Bedrock**                      | Nova Micro: notice text → structured JSON. Nova Lite: plain-language impact explanation and questions for the MIA.                                                             |
+| **Amazon Bedrock**                      | Nova Micro: notice text → structured JSON. Nova Lite: plain-language impact explanation and questions for the MIA, in Spanish, then translated to English for the interface.   |
 | **Amazon Location Service**             | Map tiles (Maps API v2): satellite with labels on desktop, monochrome on phones, plus a static satellite image of the land on phones. API key restricted to the app's domains. |
 | **AWS Systems Manager Parameter Store** | Encrypted keys: Global Forest Watch API key and the private VAPID key for browser notifications.                                                                               |
 | **Amazon CloudWatch + Amazon SNS**      | Alarm and email if a daily run fails or times out.                                                                                                                             |
@@ -180,8 +183,7 @@ Kanan Lu'um puts AI between an official document and a person who may act on it,
 built to never claim more than it knows.
 
 - **Every project links to the original PDF and page**, and every page says
-  _"Información extraída automáticamente; verifica en el documento oficial"_
-  ("Automatically extracted; check the official document"). The full OCR text is stored
+  "Automatically extracted; check the official document." The full OCR text is stored
   for verification.
 - **No human review step.** Waiting for an administrator would eat days of a five-day
   window, so notices are published as extracted. When the extraction is unsure, the page
@@ -189,7 +191,8 @@ built to never claim more than it knows.
 - **Numbers come from public data, with source and year in view.** The impact level is
   computed by fixed rules in code, not by the AI. The AI only writes the plain-language
   explanation and suggested questions, with a hand-written list of facts per project
-  type, and is told not to invent numbers or places.
+  type, and is told not to invent numbers or places. They are written in Spanish and
+  translated to English for the interface; the letters always use the Spanish questions.
 - **"If it is cleared" is a labeled scenario**, never a prediction: the notice does not
   say how much will be cleared; the MIA does.
 - **Only public information.** Kanan Lu'um only republishes what is already public in the
@@ -214,18 +217,19 @@ against the deployed backend by `scripts/prueba-datos/prueba-permisos.ts` (8 che
 
 ### Error handling
 
-| What can go wrong                             | What happens                                                                              |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| No gazette that day, or the PDF doesn't exist | The run logs it and moves on; HTML-instead-of-PDF is detected.                            |
-| Network, Textract or Bedrock fails            | Retried up to 3 times; one source failing doesn't stop the other.                         |
-| Bedrock returns invalid JSON or finds nothing | The run fails loudly.                                                                     |
-| Any run fails or exceeds 10 minutes           | CloudWatch alarm → email.                                                                 |
-| A notice has no file number or municipality   | Not saved, logged for manual review.                                                      |
-| Coordinates can't be read                     | Saved without a map point, low confidence; still in the list.                             |
-| Satellite service doesn't answer              | The notice is saved anyway, without the measurement.                                      |
-| A notification can't be delivered             | Logged; dead subscriptions (404/410) are deleted. Never stops the ingestion.              |
-| The phone has no connection                   | The last list saved on the phone is shown, with its date.                                 |
-| The map fails to load                         | "No se pudo cargar el mapa. La lista tiene la misma información." The list keeps working. |
+| What can go wrong                             | What happens                                                                        |
+| --------------------------------------------- | ----------------------------------------------------------------------------------- |
+| No gazette that day, or the PDF doesn't exist | The run logs it and moves on; HTML-instead-of-PDF is detected.                      |
+| Network, Textract or Bedrock fails            | Retried up to 3 times; one source failing doesn't stop the other.                   |
+| Bedrock returns invalid JSON or finds nothing | The run fails loudly.                                                               |
+| Any run fails or exceeds 10 minutes           | CloudWatch alarm → email.                                                           |
+| A notice has no file number or municipality   | Not saved, logged for manual review.                                                |
+| Coordinates can't be read                     | Saved without a map point, low confidence; still in the list.                       |
+| Satellite service doesn't answer              | The notice is saved anyway, without the measurement.                                |
+| A notification can't be delivered             | Logged; dead subscriptions (404/410) are deleted. Never stops the ingestion.        |
+| The English translation of the AI text fails  | The page shows the Spanish text; the notice is saved anyway.                        |
+| The phone has no connection                   | The last list saved on the phone is shown, with its date.                           |
+| The map fails to load                         | "The map couldn't load. The list has the same information." The list keeps working. |
 
 ---
 
@@ -247,7 +251,7 @@ against the deployed backend by `scripts/prueba-datos/prueba-permisos.ts` (8 che
   - a known cenote on the land (2) or within 1 km (1).
 
   0-1 is low, 2-3 medium, 4-5 high, 6+ very high. These are the project's own criteria,
-  not an official standard, and every point's reason is shown under "Por qué este nivel".
+  not an official standard, and every point's reason is shown under "Why this level".
 
 - **Cenotes nearby.** From the _Cenote Atlas_ (2026, Zenodo 10.5281/zenodo.19715058,
   ODbL), which records 1,369 of Yucatán's thousands of cenotes. The app never says
@@ -384,6 +388,9 @@ An AWS Budgets alert is set at 10 USD.
   rule); the app explains how.
 - The legal text of the letters was written for the project and has not yet been
   reviewed by a lawyer.
+- The interface is English-only for the demo. The Spanish version (with a language
+  switch) is the first thing after the competition; until then, Chrome's built-in
+  translator works on the page.
 - Next: a public impact counter (projects detected, people following, notifications
   sent), user testing with residents and community groups, and an S3 archive of the
   gazettes if the state ever removes old editions.
