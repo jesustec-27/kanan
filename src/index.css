@@ -524,8 +524,11 @@ input[type='search']:hover {
   font-size: 0.9375rem;
 }
 
-.tarjeta-chips {
+.tarjeta-cerrada .tarjeta-chips {
   grid-column: 2;
+}
+
+.tarjeta-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
