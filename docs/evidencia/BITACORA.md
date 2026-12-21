@@ -1,248 +1,256 @@
-# Bitácora del skill `aws-amplify`
+# `aws-amplify` skill log
 
-Registro de cada sesión de trabajo: qué se hizo y si se usó el skill del
-Agent Toolkit for AWS. Es la prueba que pide el concurso.
+A record of every work session: what was done and whether the Agent Toolkit for AWS
+skill was used. It is the proof the competition asks for.
 
-| Fecha | Tarea | ¿Se usó el skill `aws-amplify`? | Evidencia |
+| Date | Task | Was the `aws-amplify` skill used? | Evidence |
 | --- | --- | --- | --- |
-| 2026-12-16 | Instalar AWS CLI 2.44.1 y el skill `aws-amplify` (v3) en Claude Code | Instalación | `01-add-skill-aws-amplify.txt`, `02-herramientas-y-skills.txt` |
-| 2026-12-16 | Crear el proyecto Amplify Gen 2 con React + Vite + TypeScript, estructura del repo, linter y formateador | Sí: el skill decidió Gen 2 vs Gen 3 y dictó el orden de scaffolding (`npm create vite` → `npm create amplify@latest -y` → `ampx sandbox --once`) y las reglas de `.gitignore` | esta bitácora, `docs/arquitectura.md` |
-| 2026-12-16 | Desplegar la página "próximamente" en Amplify Hosting conectada a `main` | Sí: el skill dictó la secuencia `create-app` → rol de servicio de IAM (con protección de confused deputy) → `create-branch` → `start-job`, y el `baseDirectory: dist` de Vite | `03-amplify-hosting-app.json`, <https://main.d1u13qwtnbl9gt.amplifyapp.com> |
+| 2026-12-16 | Install AWS CLI 2.44.1 and the `aws-amplify` skill (v3) in Claude Code | Installation | `01-add-skill-aws-amplify.txt`, `02-herramientas-y-skills.txt` |
+| 2026-12-16 | Create the Amplify Gen 2 project with React + Vite + TypeScript, repo structure, linter and formatter | Yes: the skill decided Gen 2 vs Gen 3 and set the scaffolding order (`npm create vite` → `npm create amplify@latest -y` → `ampx sandbox --once`) and the `.gitignore` rules | this log, `docs/arquitectura.md` |
+| 2026-12-16 | Deploy the "coming soon" page on Amplify Hosting connected to `main` | Yes: the skill set the sequence `create-app` → IAM service role (with confused deputy protection) → `create-branch` → `start-job`, and Vite's `baseDirectory: dist` | `03-amplify-hosting-app.json`, <https://main.d1u13qwtnbl9gt.amplifyapp.com> |
 
-## Notas de las sesiones
+## Session notes
 
-**2026-12-16.** El primer build falló: `npm ci` no se sincroniza con
-`package-lock.json` por el árbol de dependencias de dev del CLI de Amplify
-(`Missing @aws-cdk/toolkit-lib@1.19.0 from lock file`), ni regenerando el lock
-desde cero. Se cambió `amplify.yml` a `npm install`. Segundo build: SUCCEED.
+**2026-12-16.** The first build failed: `npm ci` doesn't sync with `package-lock.json`
+because of the Amplify CLI's dev dependency tree (`Missing @aws-cdk/toolkit-lib@1.19.0
+from lock file`), not even regenerating the lock from scratch. `amplify.yml` was changed
+to `npm install`. Second build: SUCCEED.
 
-**2026-12-16 (segunda tarea).** Script `scripts/prueba-datos/prueba-aviso.ts`:
-Diario Oficial → sumario → Textract → Bedrock (Nova Micro) → JSON. El skill
-`aws-amplify` no se usó aquí: la tarea no toca recursos de Amplify, solo SDKs de
-AWS. Resultado: 2 de 2 avisos con municipio, expediente y fechas correctos.
+**2026-12-16 (second task).** Script `scripts/prueba-datos/prueba-aviso.ts`: Official
+Gazette → table of contents → Textract → Bedrock (Nova Micro) → JSON. The `aws-amplify`
+skill was not used here: the task doesn't touch Amplify resources, only AWS SDKs.
+Result: 2 of 2 notices with correct municipality, file number and dates.
 
-**2026-12-16 (ampliación a 9 ediciones).** Se corrieron las 7 ediciones restantes
-de 2026. Aparecieron cuatro fallas del script, todas corregidas y verificadas
-contra el texto del OCR: el renglón del sumario también viene en plural
-("SE OTORGAN PLAZOS PARA CONSULTAS PÚBLICAS"), el sitio responde 200 con HTML
-cuando el PDF no existe, un mismo día puede tener varias ediciones, y una
-edición puede traer varios avisos. Resultado final: 11 avisos de 7 ediciones,
-11 de 11 con municipio y expediente correctos.
+**2026-12-16 (extended to 9 editions).** The remaining 7 editions of 2026 were run. Four
+script failures showed up, all fixed and checked against the OCR text: the
+table-of-contents line also comes in the plural ("SE OTORGAN PLAZOS PARA CONSULTAS
+PÚBLICAS"), the site responds 200 with HTML when the PDF doesn't exist, the same day can
+have several editions, and one edition can carry several notices. Final result: 11
+notices from 7 editions, 11 of 11 with correct municipality and file number.
 
-**2026-12-16 (modelo de datos).** Esquema de Amplify Data con los modelos `Aviso`
-y `Suscripcion`, y el grupo `admin` en Auth. Sí se usó el skill `aws-amplify`:
-de ahí salieron las reglas de autorización (`allow.guest().to(['read'])` frente a
-`allow.publicApiKey()`, que caduca y habría tumbado la app a mitad del juicio),
-el modo `identityPool` por omisión y la advertencia de que el acceso de invitado
-viene encendido de fábrica. Desplegado con `npx ampx sandbox --once` tras el
-bootstrap de CDK, y verificado con `scripts/prueba-datos/prueba-permisos.ts`:
-3 de 3 reglas se comportan como se esperaba contra el backend real.
+**2026-12-16 (data model).** Amplify Data schema with the `Aviso` and `Suscripcion`
+models, and the `admin` group in Auth. The `aws-amplify` skill was used: it provided the
+authorization rules (`allow.guest().to(['read'])` instead of `allow.publicApiKey()`,
+which expires and would have taken the app down mid-judging), the default
+`identityPool` mode and the warning that guest access is on out of the box. Deployed
+with `npx ampx sandbox --once` after the CDK bootstrap, and checked with
+`scripts/prueba-datos/prueba-permisos.ts`: 3 of 3 rules behave as expected against the
+real backend.
 
-**2026-12-16 (función diaria).** `ingesta-diaria`: función programada que lee el
-Diario Oficial y guarda los avisos en Amplify Data. Sí se usó el skill
-`aws-amplify`: de ahí salieron la forma de `defineFunction` (el `runtime` va como
-número, el horario como cron en la misma propiedad), el patrón de
-`getAmplifyDataClientConfig` para escribir desde el Lambda, y la pista de que el
-permiso de datos va con `allow.resource()`. Verificado de punta a punta: 11
-avisos de 7 ediciones de 2026 guardados, con coordenadas correctas, y cuatro
-recargas sin duplicados.
+**2026-12-16 (daily function).** `ingesta-diaria`: scheduled function that reads the
+Official Gazette and stores the notices in Amplify Data. The `aws-amplify` skill was
+used: it provided the shape of `defineFunction` (the `runtime` goes as a number, the
+schedule as cron in the same property), the `getAmplifyDataClientConfig` pattern for
+writing from the Lambda, and the hint that data permission goes with `allow.resource()`.
+Checked end to end: 11 notices from 7 editions of 2026 stored, with correct coordinates,
+and four reloads without duplicates.
 
-**2026-12-16 (días inhábiles).** Calendario oficial de días inhábiles para
-calcular la fecha límite, con su base legal. El skill `aws-amplify` no se usó
-aquí: la tarea fue de investigación jurídica y de lógica de fechas, sin tocar
-recursos de Amplify. Sí se usó el pipeline de la app para leer el acuerdo, que
-viene escaneado en el Diario Oficial del 5 de diciembre de 2025.
+**2026-12-16 (non-working days).** Official calendar of non-working days to compute the
+deadline, with its legal basis. The `aws-amplify` skill was not used here: the task was
+legal research and date logic, without touching Amplify resources. The app's pipeline
+was used to read the agreement, which comes scanned in the Official Gazette of December
+5, 2025.
 
-**2026-12-17 (mapa y fichas, semana 2).** Mapa con MapLibre y Amazon Location,
-lista con filtro por municipio, ficha con cuenta regresiva en días hábiles y
-botón de compartir por WhatsApp. Sí se usó el skill `aws-amplify`. De ahí
-salieron el despliegue del backend desde la rama (`ampx pipeline-deploy` en
-`amplify.yml` y el rol de servicio con `AmplifyBackendDeployFullAccess`,
-limitado a las ramas de esta app) y el patrón de geo en Gen 2: no hay
-`defineGeo()`, va con `backend.createStack()` y `backend.addOutput()`.
-Verificado en la URL pública: 11 avisos cargados por la función de
-producción, mapa con mosaicos y fichas sin errores en la consola.
+**2026-12-17 (map and cards, week 2).** Map with MapLibre and Amazon Location, list with
+a municipality filter, card with a countdown in business days and a share-on-WhatsApp
+button. The `aws-amplify` skill was used. It provided the backend deployment from the
+branch (`ampx pipeline-deploy` in `amplify.yml` and the service role with
+`AmplifyBackendDeployFullAccess`, limited to this app's branches) and the geo pattern in
+Gen 2: there is no `defineGeo()`, it goes with `backend.createStack()` and
+`backend.addOutput()`. Checked at the public URL: 11 notices loaded by the production
+function, map with tiles and cards with no errors in the console.
 
-**2026-12-17 (el terreno en la ficha).** Imagen de satélite con el polígono del
-aviso y lista de otros proyectos a menos de 10 km. No se usó el skill
-`aws-amplify`: el cambio es solo del frontend y usa la llave de mapas que ya
-existía (ya permitía `geo-maps:GetStaticMap`); no se tocó el backend.
+**2026-12-17 (the plot on the card).** Satellite image with the notice's polygon and a
+list of other projects within 10 km. The `aws-amplify` skill was not used: the change is
+frontend-only and uses the map key that already existed (it already allowed
+`geo-maps:GetStaticMap`); the backend wasn't touched.
 
-**2026-12-17 (lo que hay en el terreno).** La función diaria mide con
-ESA WorldCover las hectáreas de árboles y otras coberturas dentro del polígono
-de cada aviso; nuevo campo `terreno` en `Aviso`. Sí se usó el skill
-`aws-amplify` (referencia de funciones Gen 2: dependencias que empaqueta el
-build, tiempo de espera y memoria). Probado primero en la sandbox
-(`ampx sandbox --once` y recálculo de los 11 avisos) antes de subir a `main`.
+**2026-12-17 (what is on the plot).** The daily function measures with ESA WorldCover
+the hectares of trees and other land cover inside each notice's polygon; new `terreno`
+field in `Aviso`. The `aws-amplify` skill was used (Gen 2 functions reference:
+dependencies the build bundles, timeout and memory). Tested first in the sandbox
+(`ampx sandbox --once` and recomputing the 11 notices) before pushing to `main`.
 
-**2026-12-18 (terreno en 3D).** La función diaria guarda también dónde están
-los árboles (campo `terrenoCeldas`, cuadros de 10 m en corridas por fila) y la
-app los levanta en 3D en computadora: mapa satelital, albarrada sobre la orilla
-del terreno y el escenario rotulado «Si se desmonta». Se usó el skill
-`aws-amplify` (Gen 2: campo nuevo en Amplify Data). Probado primero en la
-sandbox (`ampx sandbox --once` y recálculo de los 11 avisos) antes de subir a
+**2026-12-18 (plot in 3D).** The daily function also stores where the trees are
+(`terrenoCeldas` field, 10 m squares in run-length rows) and the app raises them in 3D
+on desktop: satellite map, a dry-stone wall (albarrada) along the edge of the plot and
+the scenario labeled «Si se desmonta» (If it is cleared). The `aws-amplify` skill was
+used (Gen 2: new field in Amplify Data). Tested first in the sandbox
+(`ampx sandbox --once` and recomputing the 11 notices) before pushing to `main`.
+
+**2026-12-18 (forest at stake and widget redesign).** The daily function also measures a
+100 m strip around each plot (edge effect) and stores where those trees are; the app
+adds up «monte en juego» (forest at stake: inside + strip) as a labeled estimate.
+Redesign: map as a large card with glass controls and the information in widgets. The
+`aws-amplify` skill was used (Gen 2, sandbox first; the SSO session had to be renewed)
+before pushing to `main`.
+
+**2026-12-18 (how serious and what to ask in the MIA).** Each card shows an impact level
+(low to very high) computed with fixed rules and its reasons (project type, size,
+measured trees, mangrove or wetland), and a plain-language explanation plus 4 to 6
+questions for the MIA, written by Bedrock (Nova Lite) with hand-written facts per project
+type. The `aws-amplify` skill was used (Gen 2: `impacto` field in Amplify Data and
+Bedrock permission for a second model). Tested in the sandbox (11 of 11 notices
+explained) before pushing to `main`.
+
+## 2026-12-18 · Nearby cenotes and federal projects (`cenotes-y-semarnat` branch)
+
+Known cenotes (Cenote Atlas, ODbL) inside or within 1 km of each plot, on the card, the
+3D map and the impact level. Second source: Semarnat's Gaceta Ecológica, with the
+Yucatán projects entering federal assessment, read from the PDF and turned into JSON
+with Bedrock (Nova Lite, one line at a time). The `aws-amplify` skill was used (Gen 2:
+optional `cenotes`, `fuente` and `modalidad` fields in Amplify Data, and the daily
+function also checks the gazette). Tested in the sandbox with gazettes 55 to 62 of 2026;
+not yet merged into `main`.
+
+## 2026-12-18 · Federal projects: approximate area and forest at stake
+
+Federal projects are placed at the locality the gazette names (INEGI catalog of 9,785
+localities) or at the municipal seat. A 2 km (or 5 km) circle around it is measured with
+WorldCover, the clearing the gazette declares is read and, if it doesn't say, it is
+estimated from the property's surface, marked as an estimate. The map flies to the
+dotted area when one is selected. The `aws-amplify` skill was used (Gen 2: optional
+`entorno` field in Amplify Data). Tested in the sandbox with gazettes 55 to 62; not yet
+merged into `main`.
+
+## 2026-12-18 · Cenotes and federal projects in production
+
+Merge of `cenotes-y-semarnat` into `main` with `--no-ff` (c1d3db6; undone with
+`git revert -m 1 c1d3db6`). Amplify Hosting deployment (job 29) successful. In
+production: plot and cenotes recomputed (8 of 11 notices with a plot), Semarnat gazettes
+55 to 62 loaded (24 projects) and impact explained for 35 of 35. The `aws-amplify` skill
+was used (Gen 2).
+
+## 2026-12-18 · Clearing alerts and complaint (`desmonte-y-denuncia` branch)
+
+Every morning the daily function checks Global Forest Watch's vegetation loss alerts
+(UMD GLAD DIST-ALERT, high confidence, from half a hectare) inside each notice's
+polygon, from one year before to one year after publication. The card shows «Posible
+desmonte» (Possible clearing) and a citizen complaint to Profepa already written (art.
+190 LGEEPA), which the person reviews and sends. The `aws-amplify` skill was used (Gen 2:
+`GFW_API_KEY` secret with `secret()` in the function and optional `alertas` field in
+Amplify Data). Tested in the sandbox: 8 plots checked, 2 with alerts. Not yet merged into
 `main`.
 
-**2026-12-18 (monte en juego y rediseño en widgets).** La función diaria mide
-también una franja de 100 m alrededor de cada terreno (efecto de borde) y guarda
-dónde están esos árboles; la app suma «monte en juego» (adentro + franja) como
-estimación rotulada. Rediseño: mapa como tarjeta grande con controles de vidrio
-y la información en widgets. Se usó el skill `aws-amplify` (Gen 2, sandbox
-primero; hubo que renovar la sesión SSO) antes de subir a `main`.
+## 2026-12-18 · Clearing alerts and complaint in production
 
-**2026-12-18 (qué tan grave y qué preguntar en la MIA).** Cada ficha muestra un
-nivel de impacto (bajo a muy alto) calculado con reglas fijas y sus razones
-(tipo de proyecto, tamaño, árboles medidos, manglar o humedal), y una
-explicación en palabras sencillas más 4 a 6 preguntas para la MIA, redactadas
-por Bedrock (Nova Lite) con hechos por tipo de proyecto escritos a mano. Se usó
-el skill `aws-amplify` (Gen 2: campo `impacto` en Amplify Data y permiso de
-Bedrock para un segundo modelo). Probado en la sandbox (11 de 11 avisos
-explicados) antes de subir a `main`.
+Merge of `desmonte-y-denuncia` into `main` with `--no-ff` (9be0570; undone with
+`git revert -m 1 9be0570`). Amplify Hosting deployment (job 31) successful. `GFW_API_KEY`
+secret for the main branch in Parameter Store (SecureString). The correct path is given
+by the function's `AMPLIFY_SSM_ENV_CONFIG` (`…/main-branch-<hash>/…`). Check in
+production: 8 plots, 2 with alerts (030/2026 and 220/2025). The `aws-amplify` skill was
+used (Gen 2).
 
-## 2026-12-18 · Cenotes cerca y proyectos federales (rama `cenotes-y-semarnat`)
+## 2026-12-19 · Move from Gen 2 to Gen 3 (`gen3` branch)
 
-Cenotes conocidos (Cenote Atlas, ODbL) dentro o a 1 km de cada terreno, en la
-ficha, el mapa 3D y el nivel de impacto. Segunda fuente: la Gaceta Ecológica de
-Semarnat, con los proyectos de Yucatán que entran a evaluación federal, leídos
-del PDF y pasados a JSON con Bedrock (Nova Lite, un renglón a la vez). Se usó el
-skill `aws-amplify` (Gen 2: campos opcionales `cenotes`, `fuente` y `modalidad`
-en Amplify Data, y la función diaria revisa también la gaceta). Probado en la
-sandbox con las gacetas 55 a 62 de 2026; aún no se une a `main`.
+The `aws-amplify` skill was used (Gen 3). `aws amplifygen3 local init --type fullstack`,
+migration with the `aviso` table, the `administrador` table and their row rules (`anon`
+reads; only administrators write), `@aws-amplifygen3/backend-client-js` client in the
+app and in the ingestion. The daily ingestion moved to a Lambda with an EventBridge rule
+(`ingesta/plantilla.yaml`), because Gen 3 has no scheduled tasks. Tested locally: the
+2026-06-01 ingestion (Textract + Bedrock) stored 007/2026; `prueba-permisos.ts`, 4 of 4
+rules correct. `aws amplifygen3 create` and `deploy` to `preview`
+(https://preview-bqoy--kanan-luum.amplify.app): migration applied, 35 notices copied
+from DynamoDB, rules correct against the cloud backend.
 
-## 2026-12-18 · Proyectos federales: zona aproximada y monte en juego
+## 2026-12-19 · Gen 3 in production; Gen 2 turned off
 
-Los federales se ubican en la localidad que dice la gaceta (catálogo de 9,785
-localidades de INEGI) o en la cabecera. Se mide con WorldCover un círculo de
-2 km (o 5 km) alrededor, se lee el desmonte que la gaceta declara y, si no lo
-dice, se estima con la superficie del predio, marcado como estimación. El mapa
-vuela a la zona punteada al elegirlos. Se usó el skill `aws-amplify` (Gen 2:
-campo opcional `entorno` en Amplify Data). Probado en la sandbox con las
-gacetas 55 a 62; aún no se une a `main`.
+The `aws-amplify` skill was used (Gen 3). `aws amplifygen3 deploy -e production`:
+<https://kanan-luum.amplify.app>, migration applied, 35 notices copied from DynamoDB,
+`prueba-permisos.ts` 4 of 4 against production. `kanan-ingesta` stack (CloudFormation):
+the Lambda wrote 007/2026 to production (13 s) and checked clearing alerts (8 plots, 2
+with alerts, same as in Gen 2). Map key `kanan-mapa-gen3`: 200 from the site, 403 from
+elsewhere; its value enters the build as `VITE_MAPA_LLAVE`. Gen 2: ingestion schedule
+disabled and automatic deployment of `main` turned off; nothing was deleted. `gen3`
+merged into `main` (fd3d469).
 
-## 2026-12-18 · Cenotes y proyectos federales en producción
+## 2026-12-19 · Gen 3 connected to GitHub
 
-Unión de `cenotes-y-semarnat` a `main` con `--no-ff` (c1d3db6; se deshace con
-`git revert -m 1 c1d3db6`). Despliegue de Amplify Hosting (job 29) correcto.
-En producción: terreno y cenotes recalculados (8 de 11 avisos con terreno),
-gacetas de Semarnat 55 a 62 cargadas (24 proyectos) e impacto explicado en 35
-de 35. Se usó el skill `aws-amplify` (Gen 2).
+AWS Amplify app installed on GitHub, only for `jesustec-27/kanan`.
+`aws amplifygen3 app edit --git . --git-branch main`: production deploys every push to
+`main`; preview, every push to another branch. The `aws-amplify` skill was used (Gen 3).
 
-## 2026-12-18 · Alertas de desmonte y denuncia (rama `desmonte-y-denuncia`)
+## 2026-12-19 · Gen 2 deleted
 
-Cada mañana la función diaria consulta las alertas de pérdida de vegetación de
-Global Forest Watch (UMD GLAD DIST-ALERT, alta confianza, desde media hectárea)
-dentro del polígono de cada aviso, un año antes y después de publicado. La
-ficha muestra «Posible desmonte» y una denuncia popular ante Profepa ya
-escrita (art. 190 LGEEPA), que la persona revisa y envía. Se usó el skill
-`aws-amplify` (Gen 2: secreto `GFW_API_KEY` con `secret()` en la función y
-campo opcional `alertas` en Amplify Data). Probado en la sandbox: 8 terrenos
-revisados, 2 con alertas. Aún no se une a `main`.
+Deleted: the Gen 2 app `d1u13qwtnbl9gt`, the stacks of its `main` branch and of the
+sandbox (DynamoDB, AppSync, Cognito with no users, daily function), its two map keys
+(`delete-key --force-delete`: Location requires 90 days unused to delete a key with no
+expiration), the copies of `GFW_API_KEY` in Parameter Store and the role
+`AmplifyBackendRole-d1u13qwtnbl9gt`. `CDKToolkit` remains (the account's CDK bootstrap).
+Full daily run of the Lambda in the cloud: Saturday with no Official Gazette edition,
+gazette 63-2026 not out yet, alerts on 8 plots (2 with alerts). 26 s.
 
-## 2026-12-18 · Alertas de desmonte y denuncia en producción
+## 2026-12-19 · Email alarm if the ingestion fails
 
-Unión de `desmonte-y-denuncia` a `main` con `--no-ff` (9be0570; se deshace con
-`git revert -m 1 9be0570`). Despliegue de Amplify Hosting (job 31) correcto.
-Secreto `GFW_API_KEY` de la rama main en Parameter Store (SecureString). La
-ruta correcta la marca `AMPLIFY_SSM_ENV_CONFIG` de la función
-(`…/main-branch-<hash>/…`). Revisión en producción: 8 terrenos, 2 con
-alertas (030/2026 y 220/2025). Se usó el skill `aws-amplify` (Gen 2).
+`ingesta/plantilla.yaml`: SNS topic with an email subscription and CloudWatch alarm
+`kanan-ingesta-fallo` (Lambda errors ≥ 1 in 5 minutes, including timeouts). It also
+notifies when things are back to normal. The email address is a parameter
+(`CORREO_ALERTAS`) and is not stored in the repo.
 
-## 2026-12-19 · Mudanza de Gen 2 a Gen 3 (rama `gen3`)
+## 2026-12-20 · Comment generator; WhatsApp Business dropped
 
-Se usó el skill `aws-amplify` (Gen 3). `aws amplifygen3 local init --type fullstack`,
-migración con la tabla `aviso`, la tabla `administrador` y sus reglas por fila (`anon`
-lee; solo administradores escriben), cliente `@aws-amplifygen3/backend-client-js` en
-la app y en la ingesta. La ingesta diaria pasó a una Lambda con regla de EventBridge
-(`ingesta/plantilla.yaml`), porque Gen 3 no tiene tareas programadas. Probado en local:
-la ingesta del 2026-06-01 (Textract + Bedrock) guardó 007/2026; `prueba-permisos.ts`,
-4 de 4 reglas bien. `aws amplifygen3 create` y `deploy` a `preview`
-(https://preview-bqoy--kanan-luum.amplify.app): migración aplicada, 35 avisos copiados
-de DynamoDB, reglas bien contra el backend en la nube.
+State notice card: "Escribe tus observaciones" (Write your comments) assembles the letter
+to the SDS from what the person writes and the MIA questions they check
+(`src/observaciones.ts`). The `aws-amplify` skill was consulted (Gen 3, Bedrock
+integration): a Vite app with no server code would have to expose a public service to
+call Bedrock, so the generator reuses the questions Bedrock already writes during
+ingestion. Alerts go by email only; WhatsApp Business was removed from the plan.
 
-## 2026-12-19 · Gen 3 en producción; Gen 2 apagado
+## 2026-12-20 · Card: a single block for taking part
 
-Se usó el skill `aws-amplify` (Gen 3). `aws amplifygen3 deploy -e production`:
-<https://kanan-luum.amplify.app>, migración aplicada, 35 avisos copiados de DynamoDB,
-`prueba-permisos.ts` 4 de 4 contra producción. Pila `kanan-ingesta` (CloudFormation):
-la Lambda escribió 007/2026 en producción (13 s) y revisó alertas de desmonte (8
-terrenos, 2 con alertas, igual que en Gen 2). Llave del mapa `kanan-mapa-gen3`: 200 desde
-el sitio, 403 desde otro; su valor entra al build como `VITE_MAPA_LLAVE`. Gen 2: horario
-de la ingesta desactivado y despliegue automático de `main` apagado; no se borró nada.
-`gen3` unida a `main` (fd3d469).
+"Cómo pedir la consulta pública" (How to request the public consultation), "Cómo opinar"
+(How to comment), "Qué preguntar al revisar la MIA" (What to ask when reviewing the MIA)
+and the complaint were merged into one "Participa" (Take part) block right after the
+deadline: one line on what to submit, where and by when; main button in the deadline's
+color for the letter and a secondary button to file a complaint. The reasons for the
+impact level are collapsed. `impeccable` skill (`aws-amplify` was not used: it didn't
+touch Amplify).
 
-## 2026-12-19 · Gen 3 conectado a GitHub
+## 2026-12-20 · Browser notifications by municipality
 
-App de AWS Amplify instalada en GitHub, solo para `jesustec-27/kanan`.
-`aws amplifygen3 app edit --git . --git-branch main`: production despliega cada push a
-`main`; preview, cada push a otra rama. Se usó el skill `aws-amplify` (Gen 3).
+The `aws-amplify` skill was used (Gen 3): `aws amplifygen3 local migration create` for
+the `suscripcion_push` table (the public can only insert; nobody reads; only addresses of
+notification services), and deployment of the `notificaciones` branch to the `preview`
+environment. `prueba-permisos.ts` against preview: 8 of 8. Finding: with `insert` only,
+the public can't upsert (`ON CONFLICT` needs to read the table): the app does a plain
+insert and takes the 409 as "already there". End-to-end test in headless Chrome on
+preview: subscription to Ucú, send with `prueba-notificacion.ts` → FCM 201; after
+"Dejar de recibir" (Stop receiving) → 410. VAPID private key in Parameter Store
+(`/kanan/VAPID_PRIVADA`). Custom icon (dry-stone wall with a tree) instead of the Vite
+logo.
 
-## 2026-12-19 · Gen 2 borrado
+## 2026-12-20 · README for the judges
 
-Se borraron la app Gen 2 `d1u13qwtnbl9gt`, las pilas de su rama `main` y del sandbox
-(DynamoDB, AppSync, Cognito sin usuarios, función diaria), sus dos llaves del mapa
-(`delete-key --force-delete`: Location pide 90 días sin uso para borrar una llave sin
-vencimiento), las copias de `GFW_API_KEY` en Parameter Store y el rol
-`AmplifyBackendRole-d1u13qwtnbl9gt`. Queda `CDKToolkit` (bootstrap de CDK de la cuenta).
-Corrida diaria completa de la Lambda en la nube: sábado sin edición del Diario Oficial,
-la gaceta 63-2026 aún no sale, alertas en 8 terrenos (2 con alertas). 26 s.
+`README.md` rewritten in English: problem, features, architecture, AWS services, trust
+and privacy, access rules, error handling, methodology, how it was built (`aws-amplify`
+skill and evidence), how to run it, tests, data sources, cost and limits. Screenshots
+taken from the production site (`docs/capturas/`). Didn't touch Amplify; the skill was
+not used.
 
-## 2026-12-19 · Alarma por correo si falla la ingesta
+## 2026-12-20 · The app survives the browser translator
 
-`ingesta/plantilla.yaml`: tema de SNS con suscripción por correo y alarma de CloudWatch
-`kanan-ingesta-fallo` (errores de la Lambda ≥ 1 en 5 minutos, incluido pasarse del
-tiempo). También avisa cuando vuelve a estar bien. El correo entra como parámetro
-(`CORREO_ALERTAS`) y no se guarda en el repo.
+For judges who don't speak Spanish: fixes so Chrome's translator doesn't crash the app or
+freeze texts, and so the filter and notifications use the municipality's real name.
+Details in `docs/arquitectura.md`. Didn't touch Amplify; the skill was not used.
 
-## 2026-12-20 · Generador de observaciones; WhatsApp Business descartado
+## 2026-12-21 · English interface for the judges
 
-Ficha de avisos estatales: "Escribe tus observaciones" arma el escrito para la SDS con lo
-que la persona escribe y las preguntas para la MIA que marca (`src/observaciones.ts`).
-Se consultó el skill `aws-amplify` (Gen 3, integración de Bedrock): una app Vite sin
-código de servidor tendría que exponer un servicio público para llamar a Bedrock, así que
-el generador reusa las preguntas que Bedrock ya redacta en la ingesta. Las alertas van
-solo por correo; se quitó WhatsApp Business del plan.
+All app texts (`src/`), the title, the manifest, the impact level reasons and the
+notification text move to English. Letters to the SDS, Semarnat and Profepa stay in
+Spanish. The AI's explanation and questions are translated into English with Bedrock
+(Nova Lite) during ingestion and stored in `impacto.en`, in the same JSON column (no
+migration); `{"traducirImpacto":true}` mode for the existing notices. README updated with
+new screenshots. Didn't touch the Amplify configuration; the skill was not used.
 
-## 2026-12-20 · Ficha: un solo bloque para participar
+## 2026-12-21 · Rules review: Amplify plan
 
-"Cómo pedir la consulta pública", "Cómo opinar", "Qué preguntar al revisar la MIA" y la
-denuncia se juntaron en un bloque "Participa" justo después del plazo: una línea con qué
-entregar, dónde y hasta cuándo; botón principal con el color del plazo para el escrito y
-botón secundario para denunciar. Las razones del nivel de impacto quedan plegadas. Skill
-`impeccable` (no se usó `aws-amplify`: no tocó Amplify).
+The `aws-amplify` skill was used (Gen 3): the rule asks for "built on the Amplify free
+tier"; according to the skill, Basic is Amplify Gen 3's free plan. `aws amplifygen3 app
+get`: backend `READY`, 2.62 BCU-hours in December, 1 BCU max, firewall "Secured by
+default"; `https://kanan-luum.amplify.app` responds 200.
 
-## 2026-12-20 · Notificaciones del navegador por municipio
+## 2026-12-21 · Documentation in English
 
-Se usó el skill `aws-amplify` (Gen 3): `aws amplifygen3 local migration create` para la
-tabla `suscripcion_push` (el público solo hace insert; nadie lee; solo direcciones de
-servicios de notificaciones), y despliegue de la rama `notificaciones` al entorno
-`preview`. `prueba-permisos.ts` contra preview: 8 de 8. Hallazgo: con solo `insert`, el
-público no puede hacer upsert (`ON CONFLICT` pide leer la tabla): la app hace insert
-simple y toma el 409 como "ya estaba". Prueba de punta a punta en Chrome sin ventana
-sobre preview: suscripción a Ucú, envío con `prueba-notificacion.ts` → FCM 201; después
-de "Dejar de recibir" → 410. Llave privada VAPID en Parameter Store
-(`/kanan/VAPID_PRIVADA`). Ícono propio (albarrada con árbol) en lugar del logo de Vite.
-
-## 2026-12-20 · README para el jurado
-
-`README.md` reescrito en inglés: problema, funciones, arquitectura, servicios de AWS,
-confianza y privacidad, reglas de acceso, manejo de errores, metodología, cómo se
-construyó (skill `aws-amplify` y evidencia), cómo correrlo, pruebas, fuentes de datos,
-costo y límites. Capturas tomadas del sitio de producción (`docs/capturas/`). No tocó
-Amplify; no se usó el skill.
-
-## 2026-12-20 · La app aguanta el traductor del navegador
-
-Para jueces que no hablan español: arreglos para que el traductor de Chrome no
-tumbe la app ni congele textos, y para que el filtro y las notificaciones usen
-el nombre real del municipio. Detalle en `docs/arquitectura.md`. No tocó
-Amplify; no se usó el skill.
-
-## 2026-12-21 · Interfaz en inglés para el jurado
-
-Todos los textos de la app (`src/`), el título, el manifiesto, las razones del nivel de
-impacto y el texto de las notificaciones pasan a inglés. Los escritos para la SDS,
-Semarnat y Profepa siguen en español. La explicación y las preguntas de la IA se traducen
-al inglés con Bedrock (Nova Lite) en la ingesta y se guardan en `impacto.en`, en la misma
-columna JSON (sin migración); modo `{"traducirImpacto":true}` para los avisos que ya
-estaban. README actualizado con capturas nuevas. No tocó la configuración de Amplify; no
-se usó el skill.
+`docs/PLAN.md`, `docs/arquitectura.md`, `docs/investigacion-impacto.md` and this log
+translated into English for the judges. File names unchanged so existing links keep
+working. Didn't touch Amplify; the skill was not used.

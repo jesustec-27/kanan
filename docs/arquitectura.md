@@ -1,306 +1,299 @@
-# Arquitectura de Kanan
+# Kanan architecture
 
-Desde el 19 de diciembre de 2026 la app vive en **Amplify Gen 3** (`amplify.jsonc`):
-el hosting y un backend de Postgres administrado con login y reglas por fila. Lo que
-Gen 3 no hace (la ingesta programada y la llave del mapa) vive en una pila de
-CloudFormation aparte, `ingesta/plantilla.yaml`. Textract y Bedrock se llaman desde la
-función diaria. Región: `us-east-1`. Ver «La mudanza a Gen 3» abajo; las secciones con
-fecha anterior describen la versión en Gen 2.
+Since December 19, 2026 the app lives on **Amplify Gen 3** (`amplify.jsonc`): hosting
+and a managed Postgres backend with sign-in and row-level rules. What Gen 3 doesn't do
+(the scheduled ingestion and the map key) lives in a separate CloudFormation stack,
+`ingesta/plantilla.yaml`. Textract and Bedrock are called from the daily function.
+Region: `us-east-1`. See "The move to Gen 3" below; the sections dated earlier describe
+the Gen 2 version.
 
 ```
-Cada mañana (7:00 en Mérida = 13:00 UTC), automático:
+Every morning (7:00 in Mérida = 13:00 UTC), automatically:
 
-  Diario Oficial (PDF)
-         │  descarga 2026-MM-DD_N.pdf (prueba N = 1..5)
+  Official Gazette (PDF)
+         │  downloads 2026-MM-DD_N.pdf (tries N = 1..5)
          ▼
-  Función diaria (Lambda, programada)
-         │  lee el sumario y busca "SE OTORGA PLAZO PARA CONSULTA PÚBLICA"
+  Daily function (Lambda, scheduled)
+         │  reads the table of contents and looks for "SE OTORGA PLAZO PARA CONSULTA PÚBLICA"
          ▼
-  Textract  ──►  texto de la página del aviso (suele venir escaneada)
+  Textract  ──►  text of the notice page (usually scanned)
          ▼
-  Bedrock (modelo pequeño)  ──►  JSON con los campos del modelo Aviso
+  Bedrock (small model)  ──►  JSON with the fields of the Aviso model
          ▼
-  Backend de Amplify Gen 3 (Postgres, tabla `aviso`)
+  Amplify Gen 3 backend (Postgres, `aviso` table)
          │
          ├──────────────────────────────┐
          ▼                              ▼
-  App web (React + Vite)        Notificaciones (en la ingesta)
-  mapa, fichas, cuenta              │
-  regresiva                         ▼
-         │                   Web Push (navegador)
+  Web app (React + Vite)        Notifications (in the ingestion)
+  map, cards, countdown             │
+                                    ▼
+         │                   Web Push (browser)
          ▼                          │
-      Persona  ◄────────────────────┘
+      Person  ◄─────────────────────┘
          │
          ▼
-  Botón "Compartir por WhatsApp" (liga wa.me) → grupos de la colonia o ejido
+  "Share on WhatsApp" button (wa.me link) → neighborhood or ejido groups
 ```
 
-## Piezas
+## Pieces
 
-| Pieza | Servicio | Dónde vive en el repo |
+| Piece | Service | Where it lives in the repo |
 | --- | --- | --- |
-| Hosting | Amplify Gen 3 (entornos `preview` y `production`) | `amplify.jsonc` |
-| Login por correo (solo administradores) | Backend de Gen 3 | `amplify.jsonc` (`backend.auth`) |
-| Avisos y reglas de acceso | Backend de Gen 3 (Postgres + Data API) | `migrations/` |
-| Ingesta diaria | Lambda + regla de EventBridge (CloudFormation) | `ingesta/` |
-| Aviso si la ingesta falla | Alarma de CloudWatch + correo por SNS | `ingesta/plantilla.yaml` |
-| Código común (ingesta y app) | — | `compartido/` |
-| OCR | Amazon Textract | desde la función diaria |
-| Extracción a JSON | Amazon Bedrock | desde la función diaria |
-| Mapa | MapLibre + Amazon Location Service | `src/` |
-| Correo | Amazon SES | desde la función de alertas |
+| Hosting | Amplify Gen 3 (`preview` and `production` environments) | `amplify.jsonc` |
+| Email sign-in (administrators only) | Gen 3 backend | `amplify.jsonc` (`backend.auth`) |
+| Notices and access rules | Gen 3 backend (Postgres + Data API) | `migrations/` |
+| Daily ingestion | Lambda + EventBridge rule (CloudFormation) | `ingesta/` |
+| Alert if the ingestion fails | CloudWatch alarm + email through SNS | `ingesta/plantilla.yaml` |
+| Shared code (ingestion and app) | — | `compartido/` |
+| OCR | Amazon Textract | from the daily function |
+| Extraction to JSON | Amazon Bedrock | from the daily function |
+| Map | MapLibre + Amazon Location Service | `src/` |
+| Email | Amazon SES | from the alerts function |
 
-## Decisiones
+## Decisions
 
-- **Gen 3 desde el 19 dic** (antes Gen 2). Ver «La mudanza a Gen 3».
-- **Los avisos sí traen coordenadas UTM** (zona 16N), con la tabla de vértices del
-  polígono: así salió en los 11 avisos de la prueba de datos. El mapa usa esas
-  coordenadas, y el catálogo de localidades de INEGI queda solo como respaldo para
-  los avisos que no las traigan.
-- **Sin S3 en el MVP.** El plan original guardaba cada PDF en Amplify Storage.
-  No hace falta: Textract acepta el PDF en bytes y el documento original ya es
-  público y permanente en `yucatan.gob.mx`, que es justo la liga que cada ficha
-  tiene que mostrar. Un bucket sería una copia de algo ya publicado, con sus
-  permisos y su costo. Se agrega si el Diario Oficial empieza a borrar ediciones.
-- **Sin rasterizar páginas.** Textract síncrono acepta un PDF de una sola hoja en
-  bytes, así que se recorta la página del aviso con `pdf-lib` y se manda directo:
-  ni S3 ni operación asíncrona ni convertir a imagen.
-- **Modelos de Bedrock disponibles en la cuenta** (`us-east-1`, verificado el
-  2026-12-16): `amazon.nova-micro-v1:0` y `amazon.nova-lite-v1:0` son on-demand;
-  Claude Haiku 4.5 solo existe como *inference profile*, así que su id lleva
-  prefijo: `us.anthropic.claude-haiku-4-5-20251001-v1:0`. No hay que solicitar
-  acceso: en esta cuenta los modelos serverless ya vienen habilitados. Se
-  empieza con Nova Micro (el más barato) y se compara con Haiku sobre el texto
-  real de un aviso.
-- **Nada se publica sin respaldo.** Cada aviso guarda `pdfUrl`, `pagina` y
-  `textoOriginal`; la interfaz siempre muestra "Información extraída automáticamente;
-  verifica en el documento oficial".
+- **Gen 3 since Dec 19** (Gen 2 before). See "The move to Gen 3".
+- **The notices do carry UTM coordinates** (zone 16N), with the table of the polygon's
+  vertices: that was the case in all 11 notices of the data test. The map uses those
+  coordinates, and the INEGI locality catalog stays only as a fallback for notices that
+  don't carry them.
+- **No S3 in the MVP.** The original plan stored each PDF in Amplify Storage. It isn't
+  needed: Textract accepts the PDF as bytes and the original document is already public
+  and permanent on `yucatan.gob.mx`, which is exactly the link every card has to show. A
+  bucket would be a copy of something already published, with its own permissions and
+  cost. It gets added if the Official Gazette starts deleting editions.
+- **No page rasterizing.** Synchronous Textract accepts a single-page PDF as bytes, so
+  the notice page is cut out with `pdf-lib` and sent directly: no S3, no asynchronous
+  operation, no conversion to an image.
+- **Bedrock models available in the account** (`us-east-1`, checked on 2026-12-16):
+  `amazon.nova-micro-v1:0` and `amazon.nova-lite-v1:0` are on-demand; Claude Haiku 4.5
+  only exists as an *inference profile*, so its id carries a prefix:
+  `us.anthropic.claude-haiku-4-5-20251001-v1:0`. No access request is needed: in this
+  account the serverless models come already enabled. We start with Nova Micro (the
+  cheapest) and compare it with Haiku on the real text of a notice.
+- **Nothing is published without backing.** Each notice stores `pdfUrl`, `pagina` and
+  `textoOriginal`; the interface always shows "Automatically extracted; check the
+  official document".
 
-## Lo que enseñó la prueba de datos (2026-12-16)
+## What the data test taught (2026-12-16)
 
-Once avisos extraídos de 9 ediciones de 2026, verificados a mano contra el texto
-del OCR. Lo que hay que respetar al escribir la función diaria:
+Eleven notices extracted from 9 editions of 2026, checked by hand against the OCR text.
+What the daily function has to respect:
 
-- **El renglón del sumario cambia de número.** `SE OTORGA PLAZO PARA CONSULTA
-  PÚBLICA` con un aviso, `SE OTORGAN PLAZOS PARA CONSULTAS PÚBLICAS` con varios.
-  Buscar solo el singular perdía 4 de 7 ediciones, y en silencio.
-- **Un día tiene varias ediciones** (`_1`, `_2`…) y el aviso no siempre está en la
-  primera. Hay que revisarlas todas.
-- **Una edición trae varios avisos**, hasta dos en la prueba, cada uno de dos
-  páginas. El rango va del renglón de la SDS hasta la página anterior al
-  siguiente renglón del sumario.
-- **El sitio responde 200 con una página HTML** cuando el PDF no existe: hay que
-  comprobar que los primeros bytes sean `%PDF-`.
-- **El formato de expediente varía** (`007/2026`, `MIA-169/2025`) y su año no es
-  el de publicación. Nada de validarlo con una expresión regular estricta.
-- **El pie de página se cuela.** La dirección de la Secretaría (`Calle 64 núm.
-  437 … Col. Centro`) aparecía como localidad del proyecto hasta que el prompt lo
-  prohibió explícitamente.
-- **El sumario se lee sin OCR**: solo las páginas del aviso vienen escaneadas. Son
-  2 a 5 páginas de Textract por edición, no las 128 de la publicación.
+- **The table-of-contents line changes number.** `SE OTORGA PLAZO PARA CONSULTA
+  PÚBLICA` with one notice, `SE OTORGAN PLAZOS PARA CONSULTAS PÚBLICAS` with several.
+  Searching only for the singular silently missed 4 of 7 editions.
+- **A day has several editions** (`_1`, `_2`…) and the notice is not always in the
+  first one. All of them have to be checked.
+- **One edition carries several notices**, up to two in the test, each two pages long.
+  The range goes from the SDS line to the page before the next table-of-contents line.
+- **The site responds 200 with an HTML page** when the PDF doesn't exist: check that
+  the first bytes are `%PDF-`.
+- **The file number format varies** (`007/2026`, `MIA-169/2025`) and its year is not
+  the publication year. No validating it with a strict regular expression.
+- **The page footer leaks in.** The Secretariat's address (`Calle 64 núm. 437 … Col.
+  Centro`) showed up as the project's locality until the prompt explicitly forbade it.
+- **The table of contents is read without OCR**: only the notice pages come scanned.
+  That is 2 to 5 Textract pages per edition, not the publication's 128.
 
-El script `scripts/prueba-datos/prueba-aviso.ts` quedó como prueba de regresión
-de los 11 avisos: correrlo después de cada cambio al prompt.
+The script `scripts/prueba-datos/prueba-aviso.ts` stays as the regression test for the
+11 notices: run it after every change to the prompt.
 
-## Las coordenadas y el OCR (2026-12-16)
+## Coordinates and OCR (2026-12-16)
 
-Los avisos traen la tabla de vértices del polígono en UTM zona 16N, pero el OCR
-los estropea de cuatro maneras, las cuatro vistas en avisos reales de 2026:
+The notices carry the table of the polygon's vertices in UTM zone 16N, but the OCR
+mangles them in four ways, all four seen in real 2026 notices:
 
-| Falla | Ejemplo | Cómo se arregla |
+| Failure | Example | How it is fixed |
 | --- | --- | --- |
-| Un dígito de más | `2205434` por `225434` | Se usa la mediana, no el promedio: un vértice malo movía el punto 70 km |
-| La coma de miles se vuelve punto | `221.99318` por `221,993.18` | Se corrige la escala por potencias de diez |
-| El punto decimal desaparece | `23885268` por `238852.68` | Igual, por escala |
-| Columnas invertidas | la coordenada norte en X | Se detecta porque las franjas este y norte no se traslapan |
+| One extra digit | `2205434` for `225434` | The median is used, not the mean: one bad vertex moved the point 70 km |
+| The thousands comma turns into a period | `221.99318` for `221,993.18` | The scale is corrected by powers of ten |
+| The decimal point disappears | `23885268` for `238852.68` | Same, by scale |
+| Swapped columns | the northing in X | Detected because the easting and northing bands don't overlap |
 
-El orden en que se prueban las lecturas importa: un mismo par admite a veces dos
-lecturas válidas, y la equivocada deja el punto 56 km al norte. Primero se agota
-el orden normal de las columnas con el ajuste de escala más pequeño, y solo
-después se considera que vienen invertidas.
+The order in which readings are tried matters: one pair sometimes allows two valid
+readings, and the wrong one puts the point 56 km north. First the normal column order
+is exhausted with the smallest scale adjustment, and only then are the columns
+considered swapped.
 
-Si no queda ningún vértice utilizable, el aviso se guarda **sin** latitud ni
-longitud y con `confianza: baja`, para revisarlo a mano. Nunca se inventa un
-punto. Los vértices crudos se guardan tal como los leyó el OCR, en
-`coordenadasUtm`, para poder verificar contra el PDF.
+If no usable vertex remains, the notice is stored **without** latitude or longitude and
+with `confianza: baja` (low confidence), to be checked by hand. A point is never made
+up. The raw vertices are stored exactly as the OCR read them, in `coordenadasUtm`, so
+they can be checked against the PDF.
 
-`scripts/prueba-datos/prueba-coordenadas.ts` comprueba los ocho casos.
+`scripts/prueba-datos/prueba-coordenadas.ts` checks the eight cases.
 
-## La mudanza a Gen 3 (2026-12-19)
+## The move to Gen 3 (2026-12-19)
 
-Gen 3 es lo que AWS recomienda hoy para una app web nueva. La app hace lo mismo que
-en Gen 2; cambió dónde vive cada pieza:
+Gen 3 is what AWS recommends today for a new web app. The app does the same as in
+Gen 2; what changed is where each piece lives:
 
-| Antes (Gen 2) | Ahora (Gen 3) |
+| Before (Gen 2) | Now (Gen 3) |
 | --- | --- |
 | `amplify/data/resource.ts` (AppSync + DynamoDB) | `migrations/*.sql` (Postgres) |
-| `allow.guest().to(['read'])`, `allow.group('admin')` | políticas de fila: `anon` lee; solo quien está en `administrador` escribe |
-| `amplify/auth` (Cognito, grupo `admin`) | login de Gen 3 + tabla `administrador` |
-| `generateClient<Schema>()` y `amplify_outputs.json` | `createClient` de `@aws-amplifygen3/backend-client-js`; URL y llave publicable entran al build por `vite.config.ts` |
-| `defineFunction` con `schedule` | Lambda + regla de EventBridge en `ingesta/plantilla.yaml` |
+| `allow.guest().to(['read'])`, `allow.group('admin')` | row policies: `anon` reads; only those in `administrador` write |
+| `amplify/auth` (Cognito, `admin` group) | Gen 3 sign-in + `administrador` table |
+| `generateClient<Schema>()` and `amplify_outputs.json` | `createClient` from `@aws-amplifygen3/backend-client-js`; URL and publishable key enter the build through `vite.config.ts` |
+| `defineFunction` with `schedule` | Lambda + EventBridge rule in `ingesta/plantilla.yaml` |
 | `secret('GFW_API_KEY')` | Parameter Store, `/kanan/GFW_API_KEY` (SecureString) |
-| `CfnAPIKey` + `custom.mapa` | `AWS::Location::APIKey` en la misma plantilla; el valor entra al build como `VITE_MAPA_LLAVE` (`aws amplifygen3 var set`) |
+| `CfnAPIKey` + `custom.mapa` | `AWS::Location::APIKey` in the same template; the value enters the build as `VITE_MAPA_LLAVE` (`aws amplifygen3 var set`) |
 | `amplify.yml` + `ampx pipeline-deploy` | `aws amplifygen3 deploy` |
 
-- **Por qué la ingesta no está dentro de Amplify.** Gen 3 no tiene tareas
-  programadas y su código de servidor se corta a los 60 segundos; la ingesta tarda
-  minutos (PDFs, OCR, Bedrock, satélite). Va en una Lambda propia que escribe en el
-  backend de Gen 3 como `service_role`: firma con SigV4 usando su rol, que solo tiene
-  `amplifygen3:Connect` sobre la rama de producción. No hay llave secreta que guardar.
-- **Las columnas conservan los nombres de Gen 2** (`"tipoProyecto"`, entre comillas),
-  para que la app y la ingesta leyeran y escribieran los mismos campos sin traducir.
-- **Los campos JSON ahora son `jsonb` de verdad**: la ingesta guarda objetos, no
-  texto serializado (lo de `AWSJSON` de abajo ya no aplica). `src/leeJson.ts` acepta
-  los dos, por la copia guardada en los teléfonos.
-- **Los 35 avisos se copiaron** de DynamoDB con `scripts/importar-de-gen2.ts`.
-- **`Suscripcion` no se mudó**: no la usaba nada y el canal de alertas sigue por
-  decidir (semana 3). Se agrega como migración nueva cuando se decida.
-- `compartido/basedatos.ts` lo genera `aws amplifygen3 local gen-types`; hay que
-  regenerarlo después de cada migración.
+- **Why the ingestion is not inside Amplify.** Gen 3 has no scheduled tasks and its
+  server code is cut off at 60 seconds; the ingestion takes minutes (PDFs, OCR,
+  Bedrock, satellite). It runs in its own Lambda that writes to the Gen 3 backend as
+  `service_role`: it signs with SigV4 using its role, which only has
+  `amplifygen3:Connect` on the production branch. There is no secret key to store.
+- **The columns keep their Gen 2 names** (`"tipoProyecto"`, quoted), so the app and the
+  ingestion read and write the same fields without translating.
+- **JSON fields are now real `jsonb`**: the ingestion stores objects, not serialized
+  text (the `AWSJSON` note below no longer applies). `src/leeJson.ts` accepts both,
+  because of the copy stored on phones.
+- **The 35 notices were copied** from DynamoDB with `scripts/importar-de-gen2.ts`.
+- **`Suscripcion` was not moved**: nothing used it and the alert channel is still to be
+  decided (week 3). It gets added as a new migration once decided.
+- `compartido/basedatos.ts` is generated by `aws amplifygen3 local gen-types`; it has to
+  be regenerated after every migration.
 
-## La función diaria
+## The daily function
 
-`ingesta/handler.ts` (antes `amplify/functions/ingesta-diaria`) corre con `cron(0 13 * * ? *)` en UTC, que son
-las 7:00 de Mérida (Yucatán no cambia de horario). Usa el mismo módulo que la
-prueba de regresión, `compartido/diario-oficial.ts`: una sola implementación
-del prompt y de la limpieza, para que lo que se prueba sea lo que corre.
+`ingesta/handler.ts` (formerly `amplify/functions/ingesta-diaria`) runs with
+`cron(0 13 * * ? *)` in UTC, which is 7:00 in Mérida (Yucatán doesn't observe daylight
+saving time). It uses the same module as the regression test,
+`compartido/diario-oficial.ts`: a single implementation of the prompt and the cleanup,
+so that what is tested is what runs.
 
-- Se puede invocar a mano con `{"detail":{"fecha":"2026-06-01"}}` para recargar
-  un día. Como el aviso se identifica por su expediente, repetir actualiza en vez
-  de duplicar.
-- El permiso para escribir viene de `allow.resource(ingestaDiaria)` **a nivel de
-  esquema**. A nivel de modelo no inyecta las variables del cliente de datos y el
-  despliegue falla con `AMPLIFY_DATA_DEFAULT_NAME is missing`.
-- Textract y Bedrock no son recursos de Amplify: su permiso se agrega a mano en
-  `backend.ts`, acotado a `textract:DetectDocumentText` y a `bedrock:InvokeModel`
-  sobre el modelo que se usa.
-- El campo `a.json()` es `AWSJSON` en AppSync: viaja serializado con
-  `JSON.stringify`, no como arreglo, o la mutación falla con
+- It can be invoked by hand with `{"detail":{"fecha":"2026-06-01"}}` to reload a day.
+  Since the notice is identified by its file number, repeating updates instead of
+  duplicating.
+- Write permission comes from `allow.resource(ingestaDiaria)` **at the schema level**.
+  At the model level it doesn't inject the data client's variables and the deployment
+  fails with `AMPLIFY_DATA_DEFAULT_NAME is missing`.
+- Textract and Bedrock are not Amplify resources: their permission is added by hand in
+  `backend.ts`, limited to `textract:DetectDocumentText` and to `bedrock:InvokeModel`
+  on the model in use.
+- The `a.json()` field is `AWSJSON` in AppSync: it travels serialized with
+  `JSON.stringify`, not as an array, or the mutation fails with
   `Variable 'coordenadasUtm' has an invalid value`.
-- Cada corrida: 11 s, 199 MB de memoria, 2 a 5 páginas de Textract y una llamada
-  a Bedrock. El horario vive en EventBridge Scheduler, no en EventBridge Rules.
+- Each run: 11 s, 199 MB of memory, 2 to 5 Textract pages and one Bedrock call. The
+  schedule lives in EventBridge Scheduler, not in EventBridge Rules.
 
-## La fecha límite (2026-12-16)
+## The deadline (2026-12-16)
 
-El plazo son cinco días hábiles, y de ahí depende todo lo que la app promete.
-Las reglas salen de la **Ley de Actos y Procedimientos Administrativos del
-Estado de Yucatán**:
+The window is five business days, and everything the app promises depends on it. The
+rules come from the **Law of Administrative Acts and Procedures of the State of
+Yucatán** (Ley de Actos y Procedimientos Administrativos del Estado de Yucatán):
 
-- **Artículo 55:** son inhábiles los sábados, domingos, 1 de enero, primer lunes
-  de febrero, martes de carnaval, tercer lunes de marzo, 1 de mayo, 16 de
-  septiembre, tercer lunes de noviembre, 1 de diciembre cada seis años cuando hay
-  transmisión del Ejecutivo Federal, y 25 de diciembre; "así como aquellos en que
-  se suspendan labores por acuerdo del titular de la dependencia correspondiente,
-  publicado en el Diario Oficial".
-- **Artículo 58:** los términos se cuentan por días hábiles y empiezan a correr
-  el día hábil siguiente.
-- **Artículo 57:** si el último día cae inhábil, el plazo se recorre al siguiente
-  hábil.
+- **Article 55:** non-working days are Saturdays, Sundays, January 1, the first Monday
+  of February, Carnival Tuesday, the third Monday of March, May 1, September 16, the
+  third Monday of November, December 1 every six years when the Federal Executive is
+  handed over, and December 25; "así como aquellos en que se suspendan labores por
+  acuerdo del titular de la dependencia correspondiente, publicado en el Diario
+  Oficial" (as well as those on which work is suspended by agreement of the head of the
+  agency, published in the Official Gazette).
+- **Article 58:** time limits are counted in business days and start running on the
+  next business day.
+- **Article 57:** if the last day falls on a non-working day, the deadline moves to the
+  next business day.
 
-Ese "acuerdo del titular" es lo que manda en la práctica: cada diciembre, la
-Secretaría de Administración y Finanzas publica el calendario del año siguiente
-para todas las oficinas del gobierno estatal, y **agrega días que la ley no
-menciona**. El de 2026 (oficio SAF/1301/2025, D.O. 2025-12-05, pág. 6) suma
-Viernes Santo, el 5 de mayo, el 2 de noviembre y el 18 de diciembre.
+That "agreement of the head" is what rules in practice: every December, the
+Secretariat of Administration and Finance publishes the next year's calendar for all
+state government offices, and **adds days the law doesn't mention**. 2026's (official
+letter SAF/1301/2025, Official Gazette 2025-12-05, p. 6) adds Good Friday, May 5,
+November 2 and December 18.
 
-Por eso `compartido/dias-inhabiles.ts` tiene dos caminos:
+That's why `compartido/dias-inhabiles.ts` has two paths:
 
-| Caso | Qué usa | `fechaLimiteAproximada` |
+| Case | What it uses | `fechaLimiteAproximada` |
 | --- | --- | --- |
-| Año con calendario publicado (2026) | la lista oficial, tal cual | `false` |
-| Año sin calendario (2027, al 16 de diciembre de 2026) | solo los días del artículo 55 | `true` |
+| Year with a published calendar (2026) | the official list, as is | `false` |
+| Year without a calendar (2027, as of December 16, 2026) | only the days in article 55 | `true` |
 
-Sin calendario, el cálculo **se queda corto, nunca largo**: faltan días
-inhábiles, así que la fecha sale antes que la real. Decir "vence el 8" cuando
-vence el 9 hace que la gente se apure; al revés sería dejarla fuera del plazo.
+Without a calendar, the calculation **falls short, never long**: non-working days are
+missing, so the date comes out earlier than the real one. Saying "due on the 8th" when
+it is due on the 9th makes people hurry; the other way round would leave them out of
+the window.
 
-El calendario de 2026 se encontró con el mismo pipeline de la app: el aviso está
-en el sumario como "DÍAS CONSIDERADOS INHÁBILES PARA EL AÑO 2026" y la página
-viene escaneada, así que la leyó Textract.
+The 2026 calendar was found with the app's own pipeline: the notice is in the table of
+contents as "DÍAS CONSIDERADOS INHÁBILES PARA EL AÑO 2026" and the page comes scanned,
+so Textract read it.
 
-`scripts/prueba-datos/prueba-dias-inhabiles.ts` comprueba 13 casos, incluidos
-tres plazos que cruzan un día inhábil y el carnaval de 2027 derivado de la fecha
-de Pascua.
+`scripts/prueba-datos/prueba-dias-inhabiles.ts` checks 13 cases, including three
+windows that cross a non-working day and 2027's Carnival derived from the date of
+Easter.
 
-## El mapa y las fichas (2026-12-17)
+## The map and the cards (2026-12-17)
 
-- **El backend se despliega con la rama `main`.** Hasta la semana 1, Amplify
-  Hosting solo construía el frontend, y los datos vivían en el sandbox. Ahora
-  `amplify.yml` corre `npx ampx pipeline-deploy`, con el rol
-  `AmplifyBackendRole-d1u13qwtnbl9gt`, y la app publicada tiene su propio
-  Cognito, AppSync, DynamoDB y función diaria. Los 11 avisos se recargaron
-  invocando esa función con cada fecha.
-- **Solo producción corre la ingesta sola.** La sandbox tenía su propio horario
-  y la ingesta se pagaba dos veces cada mañana. Ahora `schedule` solo se define
-  cuando existe `AWS_BRANCH`, que Amplify Hosting pone en su build; la función
-  de la sandbox sigue ahí para invocarla a mano con una fecha.
-- **Mapa base: Amazon Location, API de mapas v2.** No hace falta un recurso de
-  mapa, solo una llave (`CfnAPIKey` en `backend.ts`) limitada a
-  `geo-maps:GetTile` y a la URL de Amplify y `localhost:5173`. Desde otro
-  sitio, los mosaicos responden 403. CloudFormation no devuelve el valor de la
-  llave: un `AwsCustomResource` lo lee con `DescribeKey` y lo publica en
-  `amplify_outputs.json` como `custom.mapa`. Estilo `Monochrome`, para que
-  los puntos de colores resalten.
-- **MapLibre 6 y Vite: el worker se importa a mano.** MapLibre arma en tiempo de
-  ejecución la ruta de `maplibre-gl-worker.mjs`, Vite no la ve y no la copia.
-  Sin el `import ...?url` + `setWorkerUrl` el mapa sale gris, sin ningún error
-  visible, salvo "Worker failed to load" en la consola.
-- **Se muestran todos los avisos**, también los `pendiente_revision`, con una
-  línea que dice que aún no los revisa una persona. Esperar la aprobación de un
-  admin se comería días de un plazo de cinco. Cambia la regla original de
-  "solo los publicados".
-- **Días que quedan:** `src/plazo.ts` cuenta los días hábiles desde hoy (en
-  Mérida) hasta la fecha límite, con el mismo calendario de
-  `compartido/dias-inhabiles.ts`. Comprobado en
+- **The backend deploys with the `main` branch.** Until week 1, Amplify Hosting only
+  built the frontend, and the data lived in the sandbox. Now `amplify.yml` runs
+  `npx ampx pipeline-deploy`, with the role `AmplifyBackendRole-d1u13qwtnbl9gt`, and
+  the published app has its own Cognito, AppSync, DynamoDB and daily function. The 11
+  notices were reloaded by invoking that function with each date.
+- **Only production runs the ingestion on its own.** The sandbox had its own schedule
+  and the ingestion was paid for twice every morning. Now `schedule` is only defined
+  when `AWS_BRANCH` exists, which Amplify Hosting sets in its build; the sandbox
+  function is still there to invoke by hand with a date.
+- **Base map: Amazon Location, Maps API v2.** No map resource is needed, only a key
+  (`CfnAPIKey` in `backend.ts`) limited to `geo-maps:GetTile` and to the Amplify URL and
+  `localhost:5173`. From any other site, the tiles respond 403. CloudFormation doesn't
+  return the key's value: an `AwsCustomResource` reads it with `DescribeKey` and
+  publishes it in `amplify_outputs.json` as `custom.mapa`. `Monochrome` style, so the
+  colored points stand out.
+- **MapLibre 6 and Vite: the worker is imported by hand.** MapLibre builds the path to
+  `maplibre-gl-worker.mjs` at runtime, Vite doesn't see it and doesn't copy it. Without
+  the `import ...?url` + `setWorkerUrl` the map comes out gray, with no visible error
+  except "Worker failed to load" in the console.
+- **All notices are shown**, including `pendiente_revision` ones, with a line saying a
+  person hasn't reviewed them yet. Waiting for an admin's approval would eat days of a
+  five-day window. This changes the original "published only" rule.
+- **Days left:** `src/plazo.ts` counts the business days from today (in Mérida) to the
+  deadline, with the same calendar as `compartido/dias-inhabiles.ts`. Checked in
   `scripts/prueba-datos/prueba-plazo.ts`.
-- **Colores de urgencia** (contraste ≥4.5:1 sobre blanco): cenote `#0b6e78`
-  (3 días o más), henequén `#8f5c00` (quedan 2), kankab `#9c2d17` (último
-  día), piedra `#69726c` (cerró).
+- **Urgency colors** (contrast ≥4.5:1 on white): cenote `#0b6e78` (3 days or more),
+  henequén `#8f5c00` (2 left), kankab `#9c2d17` (last day), stone `#69726c` (closed).
 
-## Revisión de diseño (2026-12-17)
+## Design review (2026-12-17)
 
-Revisión con el skill `impeccable` (26/40) y correcciones:
+Review with the `impeccable` skill (26/40) and fixes:
 
-- **"Atrás" cierra la ficha.** Abrir una ficha agrega una entrada al historial
-  (`pushState`) y `popstate` la cierra. Si la ficha se abrió desde una liga
-  compartida no hay a dónde regresar, así que cerrar solo limpia la URL.
-- **El mapa avisa cuando falla.** Un error antes del primer dibujo muestra "No
-  se pudo cargar el mapa. La lista tiene la misma información.", y si el código
-  del mapa no llega, la app no se cae.
-- **Copia en el teléfono.** La última lista se guarda en `localStorage`, sin
-  `textoOriginal`. Aparece al instante mientras llega la nueva (la primera
-  respuesta tarda 2-3 s) y sirve sin conexión, con la fecha en que se guardó.
-- **Nombres largos.** El aviso de Samahil pone entre comillas el título del
-  trámite ("Manifiesto de Impacto Ambiental por la Operación de una Granja
-  Avícola en el Municipio de Samahil"). Bedrock lo copió bien, así que no se
-  toca el prompt: si el nombre pasa de 45 caracteres o repite el tipo, el
-  título usa el tipo, y el nombre completo aparece en la ficha como "Nombre en
-  el aviso".
-- **Búsqueda** por nombre, expediente, empresa o lugar, sin acentos.
-- **La fuente se sirve desde el mismo dominio** (`@fontsource`, solo latín,
-  37 KB) en vez de Google Fonts.
-- Sin borde lateral de color en la lista: el color de urgencia va en el número,
-  que ahora dice "días". En avisos cerrados, el botón principal es el aviso
-  original.
+- **"Back" closes the card.** Opening a card adds a history entry (`pushState`) and
+  `popstate` closes it. If the card was opened from a shared link there is nowhere to
+  go back to, so closing only clears the URL.
+- **The map says when it fails.** An error before the first render shows "No se pudo
+  cargar el mapa. La lista tiene la misma información." (The map couldn't load. The
+  list has the same information.), and if the map code doesn't arrive, the app doesn't
+  crash.
+- **Copy on the phone.** The last list is stored in `localStorage`, without
+  `textoOriginal`. It appears instantly while the new one arrives (the first response
+  takes 2–3 s) and works offline, with the date it was saved.
+- **Long names.** The Samahil notice quotes the title of the application ("Manifiesto
+  de Impacto Ambiental por la Operación de una Granja Avícola en el Municipio de
+  Samahil"). Bedrock copied it correctly, so the prompt is left alone: if the name is
+  over 45 characters or repeats the type, the title uses the type, and the full name
+  appears on the card as "Nombre en el aviso" (Name in the notice).
+- **Search** by name, file number, company or place, accent-insensitive.
+- **The font is served from the same domain** (`@fontsource`, Latin only, 37 KB)
+  instead of Google Fonts.
+- No colored side border in the list: the urgency color goes on the number, which now
+  says "días" (days). For closed notices, the main button is the original notice.
 
-## El traductor del navegador (2026-12-20)
+## The browser translator (2026-12-20)
 
-Para que el jurado pueda usar la app con el traductor de Chrome. Con un
-simulador del traductor (cambia cada texto por `<font>`, como Chrome) se
-recorrió la app con y sin traducir y se compararon los textos:
+So the judges can use the app with Chrome's translator. With a translator simulator
+(it replaces each text with `<font>`, like Chrome) the app was walked through with and
+without translation and the texts were compared:
 
-- **Se caía**: abrir un proyecto cercano desde una ficha dejaba la pantalla en
-  blanco (`NotFoundError: removeChild`, facebook/react#11538).
-- **Textos congelados**: contadores y textos que cambian se quedaban viejos,
-  porque React actualiza el texto original, que el traductor ya sacó.
-- **El filtro y «Avisarme» usaban el nombre traducido**: los `<option>` no
-  tenían `value`, así que "Progreso" se volvía "Progress" y la suscripción no
-  habría coincidido nunca con los avisos.
+- **It crashed**: opening a nearby project from a card left a blank screen
+  (`NotFoundError: removeChild`, facebook/react#11538).
+- **Frozen texts**: counters and changing texts went stale, because React updates the
+  original text, which the translator has already taken out.
+- **The filter and "Avisarme" (Notify me) used the translated name**: the `<option>`
+  elements had no `value`, so "Progreso" became "Progress" and the subscription would
+  never have matched the notices.
 
-Arreglo: `src/traductor.ts` (cargado antes que React) anota qué `<font>`
-sustituyó a cada texto; si React cambia, quita o inserta junto a un texto
-sustituido, usa o devuelve el original. Los municipios llevan `value` y
-`translate="no"`, igual que el nombre de la app y los escritos (se entregan en
-español). `font { display: contents }` evita que el texto traducido se parta
-en cajas dentro de los botones. Después del arreglo, el recorrido da cero
-diferencias con las dos formas en que el traductor reemplaza los textos.
+Fix: `src/traductor.ts` (loaded before React) records which `<font>` replaced each
+text; if React changes, removes or inserts next to a replaced text, it uses or returns
+the original. Municipalities carry `value` and `translate="no"`, like the app's name and
+the letters (they are submitted in Spanish). `font { display: contents }` keeps the
+translated text from splitting into boxes inside buttons. After the fix, the
+walkthrough shows zero differences with both ways the translator replaces texts.

@@ -282,13 +282,12 @@ against the deployed backend by `scripts/prueba-datos/prueba-permisos.ts` (8 che
 - **Evidence** in [`docs/evidencia/`](docs/evidencia/): the output of
   `aws agent-toolkit list-installed-skills` showing `aws-amplify`
   (`02-herramientas-y-skills.txt`), the installation log, and a dated work log
-  (`BITACORA.md`, in Spanish) of every task and whether the skill was used.
+  (`BITACORA.md`) of every task and whether the skill was used.
 - **Data first.** Before writing the app, the riskiest part was tested: can AI read these
   scanned notices? Eleven real 2026 notices from 9 editions were extracted and checked by
   hand; that set is now the regression test (`scripts/prueba-datos/prueba-aviso.ts`).
 - The design and architecture decisions, and what each test taught, are in
-  [`docs/arquitectura.md`](docs/arquitectura.md) and [`docs/PLAN.md`](docs/PLAN.md) (in
-  Spanish).
+  [`docs/arquitectura.md`](docs/arquitectura.md) and [`docs/PLAN.md`](docs/PLAN.md).
 
 ---
 
