@@ -105,7 +105,9 @@ export async function descargaEdiciones(fecha: string) {
   const ediciones: { url: string; n: number; bytes: Uint8Array }[] = [];
   for (let n = 1; n <= 5; n++) {
     const url = urlEdicion(fecha, n);
-    const r = await reintenta(`descarga de ${fecha}_${n}`, 3, () => fetch(url));
+    const r = await reintenta(`descarga de ${fecha}_${n}`, 3, () =>
+      fetch(url, { signal: AbortSignal.timeout(60_000) }),
+    );
     if (!r.ok) continue;
     const bytes = new Uint8Array(await r.arrayBuffer());
     if (!esPdf(bytes)) continue;

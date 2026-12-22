@@ -62,11 +62,14 @@ export async function alertasEn(
   const anillo = [...pol, pol[0]];
   // «latest» redirige a la versión del día y en la redirección se pierde la
   // llave: se pide primero cuál es la versión (no necesita llave).
-  const v = await fetch(`${API}/dataset/${DATASET}/latest`);
+  const v = await fetch(`${API}/dataset/${DATASET}/latest`, {
+    signal: AbortSignal.timeout(60_000),
+  });
   if (!v.ok) throw new Error(`GFW ${v.status} al pedir la versión`);
   const { version } = ((await v.json()) as { data: { version: string } }).data;
   const r = await fetch(`${API}/dataset/${DATASET}/${version}/query/json`, {
     method: 'POST',
+    signal: AbortSignal.timeout(60_000),
     headers: { 'Content-Type': 'application/json', 'x-api-key': llave },
     body: JSON.stringify({
       sql:

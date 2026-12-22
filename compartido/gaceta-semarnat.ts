@@ -334,7 +334,9 @@ export async function avisosDeGaceta(
   registra: (mensaje: string) => void = () => {},
 ): Promise<AvisoFederal[] | null> {
   const url = urlGaceta(anio, n);
-  const r = await reintenta(`gaceta ${n}-${anio}`, 3, () => fetch(url));
+  const r = await reintenta(`gaceta ${n}-${anio}`, 3, () =>
+    fetch(url, { signal: AbortSignal.timeout(60_000) }),
+  );
   if (!r.ok) return null;
   const bytes = new Uint8Array(await r.arrayBuffer());
   if (!esPdf(bytes)) return null;
