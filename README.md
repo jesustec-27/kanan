@@ -217,19 +217,20 @@ against the deployed backend by `scripts/prueba-datos/prueba-permisos.ts` (8 che
 
 ### Error handling
 
-| What can go wrong                             | What happens                                                                        |
-| --------------------------------------------- | ----------------------------------------------------------------------------------- |
-| No gazette that day, or the PDF doesn't exist | The run logs it and moves on; HTML-instead-of-PDF is detected.                      |
-| Network, Textract or Bedrock fails            | Retried up to 3 times; one source failing doesn't stop the other.                   |
-| Bedrock returns invalid JSON or finds nothing | The run fails loudly.                                                               |
-| Any run fails or exceeds 10 minutes           | CloudWatch alarm → email.                                                           |
-| A notice has no file number or municipality   | Not saved, logged for manual review.                                                |
-| Coordinates can't be read                     | Saved without a map point, low confidence; still in the list.                       |
-| Satellite service doesn't answer              | The notice is saved anyway, without the measurement.                                |
-| A notification can't be delivered             | Logged; dead subscriptions (404/410) are deleted. Never stops the ingestion.        |
-| The English translation of the AI text fails  | The page shows the Spanish text; the notice is saved anyway.                        |
-| The phone has no connection                   | The last list saved on the phone is shown, with its date.                           |
-| The map fails to load                         | "The map couldn't load. The list has the same information." The list keeps working. |
+| What can go wrong                             | What happens                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------- |
+| No gazette that day, or the PDF doesn't exist | The run logs it and moves on; HTML-instead-of-PDF is detected.                        |
+| Network, Textract or Bedrock fails            | Retried up to 3 times; one source failing doesn't stop the other.                     |
+| A server hangs without answering              | Each download gives up after 60 s and is retried, so a run never waits out its limit. |
+| Bedrock returns invalid JSON or finds nothing | The run fails loudly.                                                                 |
+| Any run fails or exceeds 10 minutes           | CloudWatch alarm → email.                                                             |
+| A notice has no file number or municipality   | Not saved, logged for manual review.                                                  |
+| Coordinates can't be read                     | Saved without a map point, low confidence; still in the list.                         |
+| Satellite service doesn't answer              | The notice is saved anyway, without the measurement.                                  |
+| A notification can't be delivered             | Logged; dead subscriptions (404/410) are deleted. Never stops the ingestion.          |
+| The English translation of the AI text fails  | The page shows the Spanish text; the notice is saved anyway.                          |
+| The phone has no connection                   | The last list saved on the phone is shown, with its date.                             |
+| The map fails to load                         | "The map couldn't load. The list has the same information." The list keeps working.   |
 
 ---
 

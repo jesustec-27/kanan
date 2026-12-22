@@ -37,7 +37,7 @@ Kanan ("to care for" in Maya) is a web app that alerts neighbors and organizatio
 
 The "AWS AI" the competition requires does not build the app on its own. It is an add-on for the coding assistant you drive; you decide what gets built and review what it writes.
 
-**1. Agent Toolkit for AWS: the AI that helps you build.** It is a package of _skills_ (expert instructions) and an MCP server installed inside a coding assistant: [Kiro, Claude Code, Cursor or Codex](https://aws.amazon.com/products/developer-tools/agent-toolkit-for-aws/). The [aws-amplify](https://www.skills.sh/aws/agent-toolkit-for-aws/aws-amplify) skill teaches the assistant to use Amplify Gen 2 properly: sign-in, database, files, functions and deployment. You ask for something ("add subscriptions by municipality"), it writes the code, and you test and correct it.
+**1. Agent Toolkit for AWS: the AI that helps you build.** It is a package of _skills_ (expert instructions) and an MCP server installed inside a coding assistant: [Kiro, Claude Code, Cursor or Codex](https://aws.amazon.com/products/developer-tools/agent-toolkit-for-aws/). The [aws-amplify](https://www.skills.sh/aws/agent-toolkit-for-aws/aws-amplify) skill teaches the assistant to use Amplify properly (Gen 3 and Gen 2): hosting, database, sign-in, migrations and deployment. You ask for something ("add subscriptions by municipality"), it writes the code, and you test and correct it.
 
 **2. Amazon Bedrock and Textract: the AI inside your app.** This is something else. Textract reads the text of the scanned pages of the Official Gazette. Bedrock (a language model) turns that text into data: municipality, file number, project type and deadline. This runs in the cloud every day, once the app is published.
 
@@ -92,7 +92,7 @@ Goal: know whether the idea is viable before investing three weeks.
 - [x] Download 8–10 Official Gazette editions with SDS notices (list in the to-do section). **Done: 9 editions**, 7 of them with SDS notices. The script downloads them itself: `npx tsx scripts/prueba-datos/prueba-aviso.ts`.
 - [x] Manual test: run 3 pages through Textract in the console and paste the text into Bedrock with an extraction prompt. **Done, but automated:** 4 pages through Textract from the script, not by hand in the console.
 - [x] Decision: if 3 of 3 notices come out with the correct municipality, file number and date, we continue. If not, see plan B. **We continue:** 2 of 2 notices correct (municipality, file number and dates). Still to extend to the other 7 editions.
-- [x] Create the GitHub repo and the Amplify Gen 2 project (React + Vite) with the assistant; first deployment to the public URL. **Done:** <https://github.com/jesustec-27/kanan> and <https://main.d1u13qwtnbl9gt.amplifyapp.com>.
+- [x] Create the GitHub repo and the Amplify project (React + Vite) with the assistant; first deployment to the public URL. **Done:** <https://github.com/jesustec-27/kanan> and <https://kanan-luum.amplify.app>. It started on Gen 2 and moved to **Gen 3 on Dec 19**; the Gen 2 app was deleted from the account (see `docs/arquitectura.md`).
 - [ ] Watch the Official Gazette until the end of December: as soon as the Secretariat of Administration and Finance publishes the **2027 calendar of non-working days**, add it to `compartido/dias-inhabiles.ts` with its edition and page. Until then, 2027 deadlines are marked as approximate.
 - [ ] ~~Start the WhatsApp Business process with Meta.~~ **Dropped on Dec 20:** too much paperwork for the timeline. Alerts go through browser notifications; the "Share on WhatsApp" button (`wa.me`) stays.
 
@@ -102,8 +102,8 @@ Goal: every morning, new notices reach the database on their own. Expect Dec 24�
 
 **Fully done on December 16, five days ahead of plan.**
 
-- [x] Data model in Amplify Data: `Aviso` and `Suscripcion`. **Changes from this draft:** `resumen` was removed (`descripcion` already covers it) and `coordenadasUtm`, `lat`, `lng`, `tablajes`, `superficieM2` and `confianza` were added, because the data test showed the notices do carry that information. An `Aviso` is identified by its file number, so reloading a day updates instead of duplicating.
-- [x] Daily scheduled function (Amplify Function with a schedule, 7:00 in Mérida). **No S3:** Textract accepts the PDF as bytes and the original document is already public and permanent on the State's website, so storing it again would be a copy of something already published (see `docs/arquitectura.md`).
+- [x] Data model in the Gen 3 database (Postgres, `migrations/`): `aviso` and `suscripcion_push`. **Changes from this draft:** `resumen` was removed (`descripcion` already covers it) and `coordenadasUtm`, `lat`, `lng`, `tablajes`, `superficieM2` and `confianza` were added, because the data test showed the notices do carry that information. An `Aviso` is identified by its file number, so reloading a day updates instead of duplicating.
+- [x] Daily scheduled function, 7:00 in Mérida: a Lambda with an EventBridge rule (`ingesta/plantilla.yaml`), because Gen 3 has no scheduled tasks. **No S3:** Textract accepts the PDF as bytes and the original document is already public and permanent on the State's website, so storing it again would be a copy of something already published (see `docs/arquitectura.md`).
 - [x] Find in the table of contents the line "SE OTORGA PLAZO PARA CONSULTA PÚBLICA" and its page number. **Watch out:** it also comes in the plural, "SE OTORGAN PLAZOS PARA CONSULTAS PÚBLICAS", when the edition carries several notices; searching only for the singular silently missed 4 of 7 editions.
 - [x] Textract on that page, and Bedrock to return JSON with the model's fields. The notice takes two pages, not one: the file number is on the second.
 - [x] Compute the deadline by counting five business days (excluding weekends and official non-working days). **Done with the official calendar:** 2026's comes from official letter SAF/1301/2025 (Official Gazette 2025-12-05, p. 6) and the general rules of article 55 of the Law of Administrative Acts and Procedures. 2027's **has not been published yet**: in the meantime, 2027 notices carry the date marked as approximate and the card says so.
@@ -128,12 +128,12 @@ Goal: a person comes in and understands in 10 seconds what is under consultation
 
 Goal: close the full loop, from the published notice to the notification.
 
-- [x] **Decision of Dec 18: no sign-in for the public.** Anyone can come in and read everything from their phone, with no account or password. Amplify Auth stays only because it provides guest access (`allow.guest()`) and the `admin` group; there is no sign-in screen.
+- [x] **Decision of Dec 18: no sign-in for the public.** Anyone can come in and read everything from their phone, with no account or password. Row policies in the Gen 3 database let anonymous visitors read; Gen 3 sign-in stays only for the `administrador` table, with no sign-in screen.
 - [x] Alerts without an account: **browser notifications** (decided and built on Dec 20). The person picks their municipality and taps "Notify me"; the daily ingestion alerts them to each new project with an open window. Free, no account, no email, no domain. Email was dropped: a Gmail or Outlook sender through SES lands in spam, and a custom domain costs money. **Limit:** on iPhone it only works with Kanan added to the home screen. Test: `scripts/prueba-datos/prueba-notificacion.ts`.
 - [x] Comment generator. **Done on Dec 20, without calling Bedrock from the app:** the person writes in their own words and checks the questions for the MIA that Bedrock already drafted during ingestion; the card assembles the letter to the SDS and copies it (`src/observaciones.ts`). For federal notices it assembles the public consultation request to Semarnat (LGEEPA art. 34; Regulations, art. 40). This way there is no public service anyone could use to burn Bedrock spend.
 - [ ] Public impact counter: notices detected, people subscribed, alerts sent.
 - [ ] Tests with 3–5 real people (neighbors, someone from a collective); note what they don't understand and fix it.
-- [ ] Error handling: PDF that doesn't exist, empty OCR, invalid Bedrock response.
+- [x] Error handling: PDF that doesn't exist, empty OCR, invalid Bedrock response, offline phone, map that won't load (table in the README). **Dec 22:** every external download now gives up after 60 s and retries; on Dec 21 the state server hung and the run waited out its 10 minutes three times.
 
 ### Week 4 · Jan 11–14 · Deliverables
 
@@ -202,7 +202,7 @@ All three deliverables tell the same story: a five-day window nobody sees, and a
 2. Screenshot of the map and of a card.
 3. Architecture (the diagram in this document).
 4. How it was built: assistant used, `aws-amplify` skill and proof screenshots.
-5. How to run it locally (`npx ampx sandbox`, `npm run dev`).
+5. How to run it locally (`aws amplifygen3 local run`).
 6. Known limits (approximate location, notices that need checking) and next steps.
 
 **Video under 3 minutes**

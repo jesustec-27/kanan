@@ -120,31 +120,11 @@ Guarda todo en `docs/evidencia/`:
 
 ---
 
-## 9. Primera tarea: configurar el repositorio
+## 9. Estado (22 dic)
 
-Hazlo paso a paso y confírmame cada uno:
+Las dos primeras tareas (configurar el repo y la prueba de datos) quedaron hechas en la semana 0; el detalle está en `docs/evidencia/BITACORA.md`. El proyecto nació en Gen 2 y desde el 19 dic vive en Gen 3: no hay carpeta `amplify/` ni `ampx`. Para correrlo en local: `aws amplifygen3 local run`. Lint: `npm run lint` (oxlint); formato: `npm run format`.
 
-1. Verifica las herramientas: Node 20+, Git, AWS CLI 2.35+, credenciales de AWS configuradas y el skill `aws-amplify` instalado. Guarda la evidencia.
-2. Crea el proyecto Amplify Gen 2 con React + Vite + TypeScript en esta carpeta.
-3. Estructura:
-   - `amplify/` (backend: auth, data, storage, functions)
-   - `src/` (frontend)
-   - `scripts/prueba-datos/` (pruebas con PDFs reales)
-   - `docs/` (`PLAN.md`, `evidencia/`, `arquitectura.md`)
-4. `.gitignore` adecuado (`node_modules`, `.env*`, `.amplify`, salidas locales).
-5. Linter y formateador (ESLint + Prettier), con scripts en `package.json`.
-6. `README.md` inicial: qué es Kanan, cómo correrlo (`npx ampx sandbox`, `npm run dev`) y una sección "Cómo se construyó".
-7. Primer commit y conexión con el repositorio de GitHub que te indique.
-8. Despliega una página "Kanan — próximamente" en Amplify Hosting conectada a la rama `main` y dame la URL pública.
-
-**Segunda tarea (prueba de datos):** un script en `scripts/prueba-datos/` que:
-
-1. Descargue las ediciones del `2026-06-01` y del `2026-08-19`.
-2. Encuentre en el sumario la página del aviso de la SDS.
-3. Pase esa página por Textract.
-4. Mande el texto a Bedrock con un prompt que devuelva JSON con los campos del modelo `Aviso`.
-
-Criterio de éxito: municipio, expediente y fecha correctos en ambos avisos.
+Pendiente para la entrega: calendario de días inhábiles 2027, pruebas con usuarios reales, capturas de sesiones con el skill (sección 8), video, artículo y la entrega del 14 de enero. Lista completa en `docs/PLAN.md`.
 
 ---
 

@@ -254,3 +254,13 @@ default"; `https://kanan-luum.amplify.app` responds 200.
 `docs/PLAN.md`, `docs/arquitectura.md`, `docs/investigacion-impacto.md` and this log
 translated into English for the judges. File names unchanged so existing links keep
 working. Didn't touch Amplify; the skill was not used.
+
+## 2026-12-22 · The daily run hung: 60 s limit per download
+
+On Dec 21 the State server didn't answer at 7:00 and the Lambda waited out its 10 minutes
+three times (the run plus Lambda's two automatic retries); the alarm emailed and returned
+to OK. Every external download (Official Gazette, Semarnat gazette, Global Forest Watch)
+now gives up after 60 s and is retried. Deployed with `sh ingesta/desplegar.sh` and Dec 21
+reprocessed: no SDS notice that day, so nothing was lost. The `aws-amplify` skill was used
+(Gen 3) to check the production environment and its git connection before pushing to
+`main`. `docs/PLAN.md` and `CLAUDE.md` brought up to date with Gen 3.
